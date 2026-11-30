@@ -6,6 +6,7 @@ import PortalShell, { type PortalNavGroup } from '@/components/layout/PortalShel
 import RequireRole from '@/components/auth/RequireRole'
 import { useAuth } from '@/lib/auth-context'
 import * as companyApi from '@/lib/api/company'
+import { ApiError } from '@/lib/api/client'
 
 // 의뢰사 포털. 백엔드 역할명은 아직 'hospital' 이지만 화면에서는 '의뢰사'로 부른다.
 const NAV_GROUPS: PortalNavGroup[] = [
@@ -26,7 +27,9 @@ const NAV_GROUPS: PortalNavGroup[] = [
 function ClientShell({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const { user, logout } = useAuth()
-  const { data: company } = useSWR('company/profile', () => companyApi.getCompanyProfile(), { shouldRetryOnError: false })
+  const { data: company, error } = useSWR('company/profile', () => companyApi.getCompanyProfile(), { shouldRetryOnError: false })
+  // 가입 신청 후 운영자 승인 전 — 서버가 403 ACCOUNT_PENDING_APPROVAL 로 의뢰사 API 를 막는다
+  const pending = error instanceof ApiError && (error.body as { code?: string } | null)?.code === 'ACCOUNT_PENDING_APPROVAL'
 
   return (
     <PortalShell
@@ -45,7 +48,16 @@ function ClientShell({ children }: { children: React.ReactNode }) {
         router.push('/login')
       }}
     >
-      {children}
+      {pending ? (
+        <div className="mx-auto max-w-lg px-6 py-16 text-center">
+          <p className="text-[18px] font-semibold text-ink">가입 승인 대기 중입니다</p>
+          <p className="mt-2 text-[14px] leading-relaxed text-muted">
+            옴니 운영자가 기업 정보를 확인한 뒤 승인합니다. 승인되면 이 화면을 새로고침해 바로 통역 의뢰를 등록할 수 있습니다.
+          </p>
+        </div>
+      ) : (
+        children
+      )}
     </PortalShell>
   )
 }

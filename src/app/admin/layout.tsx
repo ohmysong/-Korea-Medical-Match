@@ -15,6 +15,10 @@ const NAV_GROUPS: PortalNavGroup[] = [
     items: [{ href: '/admin/matching', label: '의뢰 매칭', icon: '✦' }],
   },
   {
+    label: '의뢰사',
+    items: [{ href: '/admin/clients', label: '의뢰사 승인', icon: '▣' }],
+  },
+  {
     label: '통역사',
     items: [{ href: '/admin/interpreters', label: '통역사 지원자 관리', icon: '◎' }],
   },

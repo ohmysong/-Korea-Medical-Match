@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { ApiError } from '@/lib/api/client'
 import { submitPublicApplication } from '@/lib/api/applicants'
+import { clientSignup } from '@/lib/api/auth'
 import AuthShell, { FieldError, FieldLabel, fieldCls } from '@/components/auth/AuthShell'
 
 type Role = 'client' | 'interpreter'
@@ -21,6 +22,9 @@ export default function SignupPage() {
     email: '',
     phone: '',
     organization: '',
+    businessNumber: '',
+    password: '',
+    passwordConfirm: '',
     country: '',
     agreeTerms: false,
     agreePrivacy: false,
@@ -40,6 +44,9 @@ export default function SignupPage() {
     if (!form.name) e.name = '이름을 입력해주세요'
     if (!form.email) e.email = '이메일을 입력해주세요'
     if (role === 'client' && !form.organization) e.organization = '회사·기관명을 입력해주세요'
+    if (role === 'client' && !form.phone) e.phone = '담당자 연락처를 입력해주세요'
+    if (role === 'client' && form.password.length < 12) e.password = '비밀번호는 12자 이상으로 정해주세요'
+    if (role === 'client' && form.password !== form.passwordConfirm) e.passwordConfirm = '비밀번호가 서로 다릅니다'
     if (!form.agreeTerms) e.agreeTerms = '이용약관에 동의해주세요'
     if (!form.agreePrivacy) e.agreePrivacy = '개인정보처리방침에 동의해주세요'
     setErrors(e)
@@ -50,12 +57,30 @@ export default function SignupPage() {
     e.preventDefault()
     if (!validate()) return
     setSubmitError('')
+    setLoading(true)
     if (role === 'client') {
-      // 기업 셀프 가입 API 가 아직 없다. 계정은 운영자가 발급한다(Admin → 기업 승인).
-      setDone('기업 계정은 현재 운영자가 승인 후 발급합니다. 담당자가 입력하신 연락처로 안내드립니다.')
+      try {
+        await clientSignup({
+          companyName: form.organization,
+          contactName: form.name,
+          email: form.email,
+          phone: form.phone,
+          password: form.password,
+          businessNumber: form.businessNumber || undefined,
+          agreePrivacy: form.agreePrivacy,
+        })
+        setDone('가입 신청이 접수되었습니다. 운영자 승인 후 입력하신 이메일·비밀번호로 로그인해 통역 의뢰를 등록할 수 있습니다.')
+      } catch (err) {
+        setSubmitError(
+          err instanceof ApiError && err.status === 409
+            ? '이미 가입된 이메일입니다. 로그인하거나 다른 이메일을 사용해 주세요.'
+            : err instanceof ApiError ? err.message : '가입 신청을 보내지 못했습니다.',
+        )
+      } finally {
+        setLoading(false)
+      }
       return
     }
-    setLoading(true)
     try {
       await submitPublicApplication({
         nameKr: form.name,
@@ -198,7 +223,7 @@ export default function SignupPage() {
           </div>
 
           <div>
-            <FieldLabel htmlFor="su-phone">연락처</FieldLabel>
+            <FieldLabel htmlFor="su-phone" required={role === 'client'}>연락처</FieldLabel>
             <input
               id="su-phone"
               type="tel"
@@ -206,8 +231,10 @@ export default function SignupPage() {
               value={form.phone}
               onChange={(e) => set('phone', e.target.value)}
               placeholder="+82-10-1234-5678"
-              className={fieldCls()}
+              aria-invalid={!!errors.phone}
+              className={fieldCls(!!errors.phone)}
             />
+            <FieldError id="su-phone-err">{errors.phone}</FieldError>
           </div>
 
           {role === 'client' && (
@@ -226,6 +253,52 @@ export default function SignupPage() {
               />
               <FieldError id="su-org-err">{errors.organization}</FieldError>
             </div>
+          )}
+
+          {role === 'client' && (
+            <>
+              <div>
+                <FieldLabel htmlFor="su-bizno">사업자등록번호</FieldLabel>
+                <input
+                  id="su-bizno"
+                  type="text"
+                  inputMode="numeric"
+                  value={form.businessNumber}
+                  onChange={(e) => set('businessNumber', e.target.value)}
+                  placeholder="123-45-67890 (선택)"
+                  className={fieldCls()}
+                />
+              </div>
+              <div className="grid gap-5 sm:grid-cols-2 sm:gap-3">
+                <div>
+                  <FieldLabel htmlFor="su-pw" required>비밀번호</FieldLabel>
+                  <input
+                    id="su-pw"
+                    type="password"
+                    autoComplete="new-password"
+                    value={form.password}
+                    onChange={(e) => set('password', e.target.value)}
+                    placeholder="12자 이상"
+                    aria-invalid={!!errors.password}
+                    className={fieldCls(!!errors.password)}
+                  />
+                  <FieldError id="su-pw-err">{errors.password}</FieldError>
+                </div>
+                <div>
+                  <FieldLabel htmlFor="su-pw2" required>비밀번호 확인</FieldLabel>
+                  <input
+                    id="su-pw2"
+                    type="password"
+                    autoComplete="new-password"
+                    value={form.passwordConfirm}
+                    onChange={(e) => set('passwordConfirm', e.target.value)}
+                    aria-invalid={!!errors.passwordConfirm}
+                    className={fieldCls(!!errors.passwordConfirm)}
+                  />
+                  <FieldError id="su-pw2-err">{errors.passwordConfirm}</FieldError>
+                </div>
+              </div>
+            </>
           )}
 
           <div className="space-y-1 rounded-md border border-line p-3">

@@ -6,7 +6,14 @@ import RequireRole from '@/components/auth/RequireRole'
 import { useAuth } from '@/lib/auth-context'
 
 const NAV_GROUPS: PortalNavGroup[] = [
-  { label: null, items: [{ href: '/interpreter', label: '매칭 제안', exact: true }] },
+  {
+    label: null,
+    items: [
+      { href: '/interpreter', label: '매칭 제안', exact: true },
+      { href: '/interpreter/postings', label: '공고' },
+      { href: '/interpreter/bookings', label: '내 예약' },
+    ],
+  },
   {
     label: '내 프로필',
     items: [

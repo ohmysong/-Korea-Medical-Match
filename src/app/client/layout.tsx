@@ -9,7 +9,13 @@ import * as companyApi from '@/lib/api/company'
 
 // 의뢰사 포털. 백엔드 역할명은 아직 'hospital' 이지만 화면에서는 '의뢰사'로 부른다.
 const NAV_GROUPS: PortalNavGroup[] = [
-  { label: null, items: [{ href: '/client', label: '내 의뢰', exact: true }] },
+  {
+    label: null,
+    items: [
+      { href: '/client', label: '내 의뢰', exact: true },
+      { href: '/client/bookings', label: '내 예약' },
+    ],
+  },
   {
     label: '통역 의뢰',
     items: [{ href: '/client/requests/new', label: '새 의뢰 등록' }],

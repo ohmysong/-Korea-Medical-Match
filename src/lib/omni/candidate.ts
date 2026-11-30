@@ -238,5 +238,9 @@ export function evidenceSummaries(profile: InterpreterProfile, req: RequestInput
   }
   const similar = verified.filter((p) => p.purposes.some((x) => req.purposes.includes(x)))
   if (similar.length) out.push(`유사 목적 프로젝트 ${similar.length}건 · 최근 「${similar[similar.length - 1].title}」`)
-  return out
+  // 전공 근거 — 의뢰 산업과 직접·관련 대분류로 등록된 전공만 (요청서 예시 '전자공학 전공')
+  const roots = [primary, ...req.industry.secondaryCodes].filter((c): c is string => !!c).map(rootOf)
+  if (profile.major?.trim() && roots.some((r) => r && profile.majorRootCodes.includes(r))) out.push(`${profile.major.trim()} 전공`)
+  // 요청서 §1: 후보마다 공고와 관련된 실제 프로필 근거 최대 3개
+  return out.slice(0, 3)
 }

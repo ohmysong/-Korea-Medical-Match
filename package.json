@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test tests/omni.test.mjs"
+    "test": "node --import ./tests/resolve-ts.mjs --test tests/omni.test.mjs tests/booking-policy.test.mjs"
   },
   "dependencies": {
     "next": "16.2.9",

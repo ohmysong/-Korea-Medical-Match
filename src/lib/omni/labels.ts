@@ -1,5 +1,5 @@
 import type {
-  Delivery, ExpenseKind, ExpenseProvision, Mode, Movement, PlaceType, Purpose, RequiredIndustry, Role,
+  Delivery, ExpenseKind, ExpensePolicy, ExpenseProvision, Mode, Movement, PlaceType, Purpose, RequiredIndustry, Role,
   Schedule, Verification, Workplace,
 } from './types'
 
@@ -84,6 +84,29 @@ export const EXPENSE_KIND_LABELS: Record<ExpenseKind, string> = {
   AIR: '항공',
   LODGING: '숙박',
   OTHER: '기타',
+}
+
+/**
+ * 2026-11-30 운영 결정: 의뢰 화면에서 식대(MEAL)·국내교통(GROUND) 옵션은 받지 않고,
+ * 항공권·숙박은 의뢰사가 직접 제공하는지만 표시한다. 기타(OTHER)는 기존 방식 유지.
+ * MEAL/GROUND 타입·정산 코드는 나중에 되살릴 수 있도록 남겨 둔다(화면에서만 숨김).
+ */
+export const FORM_EXPENSE_KINDS: ExpenseKind[] = ['AIR', 'LODGING', 'OTHER']
+/** 제공 여부(직접 제공 / 미제공)만 고르는 항목 */
+export const PROVIDED_ONLY_KINDS: ExpenseKind[] = ['AIR', 'LODGING']
+
+const PROVIDED_LABELS: Partial<Record<ExpenseKind, string>> = { AIR: '항공권', LODGING: '숙박' }
+
+/** 의뢰 경비 표시 — '항공권 제공 · 숙박 미제공 · 기타 실비'. 이전 의뢰의 식대·교통 정보는 표시하지 않는다(데이터는 보존) */
+export function expenseSummary(expenses: ExpensePolicy[] | null | undefined): string {
+  const list = expenses ?? []
+  const parts = PROVIDED_ONLY_KINDS.map((k) => {
+    const e = list.find((x) => x.kind === k)
+    return `${PROVIDED_LABELS[k]} ${e && e.provision !== 'NONE' ? '제공' : '미제공'}`
+  })
+  const other = list.find((x) => x.kind === 'OTHER' && x.provision !== 'NONE')
+  if (other) parts.push(`기타 ${EXPENSE_PROVISION_LABELS[other.provision]}`)
+  return parts.join(' · ')
 }
 
 export const EXPENSE_PROVISION_LABELS: Record<ExpenseProvision, string> = {

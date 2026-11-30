@@ -17,6 +17,12 @@ export interface RequestOffer {
   declineReason?: string | null
   request?: Record<string, unknown> | null
   interpreter?: Record<string, unknown> | null
+  /** ADMIN | DIRECT(지정 의뢰) | APPLICATION(공고 지원) | BOTH — 2026-11-30 백엔드 */
+  source?: string | null
+  /** 양측이 동의할 조건 { sessionIds, scope, workKrw } */
+  terms?: { sessionIds: string[]; scope: string; workKrw: number } | null
+  pendingTerms?: { sessionIds: string[]; scope: string; workKrw: number } | null
+  proposedWorkKrw?: number | null
 }
 
 export interface CreateOfferInput {
@@ -62,7 +68,19 @@ export function normalizeOffer(raw: unknown): RequestOffer | null {
     declineReason: str(o.declineReason),
     request: (o.request && typeof o.request === 'object' ? o.request : null) as Record<string, unknown> | null,
     interpreter,
+    source: str(o.source),
+    terms: readTerms(o.terms),
+    pendingTerms: readTerms(o.pendingTerms),
+    proposedWorkKrw: typeof o.proposedWorkKrw === 'number' ? o.proposedWorkKrw : typeof o.proposedWorkKrw === 'string' ? Number(o.proposedWorkKrw) : null,
   }
+}
+
+function readTerms(v: unknown): RequestOffer['terms'] {
+  if (!v || typeof v !== 'object') return null
+  const t = v as Record<string, unknown>
+  const work = typeof t.workKrw === 'number' ? t.workKrw : Number(t.workKrw)
+  if (!Array.isArray(t.sessionIds) || !Number.isFinite(work)) return null
+  return { sessionIds: t.sessionIds.map(String), scope: String(t.scope ?? ''), workKrw: work }
 }
 
 function normalizeList(raw: unknown) {

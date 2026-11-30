@@ -1,22 +1,26 @@
 'use client'
 
-// 의뢰 상세 — 후보 카드(최대 3명), 선택, 결제 요약 (명세 §5.3, §6, §2)
+// 의뢰 상세 — 「OMNI 매칭 연락처·취소환불 개발요청서」(2026-11-30) §1
+// 추천 후보(최대 3명)와 공고 지원자를 한 목록으로 보여 주고(동일 통역사는 한 행), 의뢰사가 순위와 무관하게 고른다.
+// 지정 의뢰 = 통역사 등록 요금, 공고 지원 = 통역사 제출 금액. 가격 협의(역제안·재입찰·인하 요청)는 없다.
 import { Suspense, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import useSWR from 'swr'
 import * as requestsApi from '@/lib/api/requests'
-import * as offersApi from '@/lib/api/offers'
-import type { RequestOffer } from '@/lib/api/offers'
-import FactorBars from '@/components/omni/FactorBars'
+import * as omniApi from '@/lib/api/omni'
+import type { CandidateRow, CandidatesResponse } from '@/lib/api/omni'
 import { ClientQuote } from '@/components/omni/QuoteBreakdown'
+import ChatPanel from '@/components/omni/booking/ChatPanel'
 import { Badge, Empty, Notice, Page, PageHeader, Section, Spinner, btnPrimary, btnSecondary, errorMessage } from '@/components/omni/ui'
+import type { CandidateSort } from '@/lib/omni/booking'
+import { BOOKING_STATE_LABELS, PATH_LABELS, SOURCE_LABELS } from '@/lib/omni/booking-labels'
 import { industryPathLabel } from '@/lib/omni/catalog'
 import {
-  DELIVERY_LABELS, EXPENSE_KIND_LABELS, EXPENSE_PROVISION_LABELS, MODE_LABELS, PLACE_TYPE_LABELS, PURPOSE_LABELS,
-  REQUIRED_INDUSTRY_LABELS, ROLE_LABELS, SCHEDULE_LABELS, WORKPLACE_LABELS, formatKrw, pairLabel,
+  DELIVERY_LABELS, MODE_LABELS, PLACE_TYPE_LABELS, PURPOSE_LABELS,
+  REQUIRED_INDUSTRY_LABELS, ROLE_LABELS, SCHEDULE_LABELS, WORKPLACE_LABELS, expenseSummary, formatKrw, pairLabel,
 } from '@/lib/omni/labels'
-import { OFFER_STATUS_LABELS, readCard } from '@/lib/omni/offer'
+import { OFFER_STATUS_LABELS } from '@/lib/omni/offer'
 import { readOmniRequest } from '@/lib/omni/request-adapter'
 import { formatSession } from '@/lib/omni/time'
 import type { RequestInput } from '@/lib/omni/types'
@@ -49,7 +53,7 @@ function RequestSummary({ omni }: { omni: RequestInput }) {
           ['경력 조건', REQUIRED_INDUSTRY_LABELS[omni.requiredIndustry]],
           ['일정 조건', `${SCHEDULE_LABELS[omni.schedule]} · ${omni.headcount}명`],
           ['예산', omni.budget ? `${omni.budget.kind === 'TOTAL' ? '총 결제액' : '통역료'} 상한 ${formatKrw(omni.budget.capKrw)}` : '상한 없음'],
-          ['경비', omni.expenses.length ? omni.expenses.map((e) => `${EXPENSE_KIND_LABELS[e.kind]} ${EXPENSE_PROVISION_LABELS[e.provision]}`).join(', ') : '지원 없음'],
+          ['항공·숙박', expenseSummary(omni.expenses)],
         ]}
       />
       <ol className="space-y-2">
@@ -71,71 +75,190 @@ function RequestSummary({ omni }: { omni: RequestInput }) {
   )
 }
 
-function OfferCard({
-  offer, rank, canSelect, selected, onSelect, busy,
-}: { offer: RequestOffer; rank: number; canSelect: boolean; selected: boolean; onSelect: () => void; busy: boolean }) {
-  const card = readCard(offer.scoreBreakdown)
-  const status = (offer.status ?? 'proposed').toLowerCase()
-  const accepted = status === 'accepted' || card?.bookingMode === 'PRECONSENT'
+const INACTIVE = ['withdrawn', 'declined', 'expired']
+
+function CandidateCard({ row, requestId, seatsFull, onChanged }: { row: CandidateRow; requestId: string; seatsFull: boolean; onChanged: () => void }) {
+  const [busy, setBusy] = useState('')
+  const [err, setErr] = useState('')
+  const [paying, setPaying] = useState(false)
+  const [detail, setDetail] = useState(false)
+  const [chat, setChat] = useState(false)
+  const offer = row.offer
+  const status = (offer?.status ?? '').toLowerCase()
+  const activeOffer = offer && !INACTIVE.includes(status) ? offer : null
+  const agreed = !!activeOffer?.terms && (status === 'accepted' || status === 'selected')
+  const booked = row.booking && (row.booking.state === 'CONFIRMED' || row.booking.state === 'COMPLETED')
+  const canDirect = !booked && !seatsFull && row.workKrw !== null && (!activeOffer || !activeOffer.terms) && !row.applied
+  // 서버가 수락된 조건(또는 지원 금액)을 반영해 workKrw·quote 를 계산해 준다
+  const workKrw = row.workKrw
+  const charge = row.quote?.chargeKrw ?? null
+
+  async function run(key: string, fn: () => Promise<unknown>, fallback: string) {
+    setBusy(key)
+    setErr('')
+    try {
+      await fn()
+      onChanged()
+    } catch (e) {
+      setErr(errorMessage(e, fallback))
+      onChanged()
+    } finally {
+      setBusy('')
+    }
+  }
+
   return (
-    <article className={`rounded-lg border bg-surface p-5 ${selected ? 'border-success' : 'border-line'}`}>
+    <article className={`rounded-lg border bg-surface p-5 ${booked ? 'border-success' : 'border-line'}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-[12px] text-subtle">추천 {rank}순위</p>
-          <p className="text-[16px] font-semibold text-ink">{card?.displayName ?? offer.interpreterName ?? `통역사 ${offer.interpreterId ?? ''}`}</p>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {row.rank !== null && <span className="text-[12px] text-subtle">추천 {row.rank}순위</span>}
+            <Badge tone={row.applied ? 'brand' : 'neutral'}>{PATH_LABELS[row.path]}</Badge>
+            {activeOffer && (activeOffer.source === 'DIRECT' || activeOffer.source === 'ADMIN') && <Badge tone="neutral">{SOURCE_LABELS[activeOffer.source]}</Badge>}
+            {row.booking && <Badge tone={booked ? 'success' : 'warning'}>{BOOKING_STATE_LABELS[row.booking.state]}</Badge>}
+          </div>
+          <p className="mt-1 text-[16px] font-semibold text-ink">{row.displayName}</p>
+          {row.introduction && <p className="mt-0.5 line-clamp-2 text-[13px] text-muted">{row.introduction}</p>}
         </div>
         <div className="text-right">
-          <p className="tabular text-[22px] font-bold text-brand">{offer.matchScore ?? '-'}<span className="text-[13px] font-medium text-muted">점</span></p>
-          <div className="mt-1 flex flex-wrap justify-end gap-1">
-            <Badge tone={selected ? 'success' : accepted ? 'brand' : status === 'declined' || status === 'withdrawn' ? 'danger' : 'warning'}>
-              {selected ? '선택됨' : OFFER_STATUS_LABELS[status] ?? status}
-            </Badge>
-            {card && <Badge tone={card.availability === 'CONFIRMED' ? 'success' : 'warning'}>{card.availability === 'CONFIRMED' ? '일정 확정 가능' : '일정 확인 필요'}</Badge>}
-          </div>
+          {workKrw !== null && charge !== null ? (
+            <>
+              <p className="tabular text-[20px] font-bold text-ink">{formatKrw(charge ?? 0)}</p>
+              <p className="text-[11px] text-subtle">
+                총 결제예정액 · 수수료·부가세 포함 · {row.applied ? '지원 견적' : '등록 요금'}
+              </p>
+              {row.withinBudget === false && <p className="text-[11px] text-warning">예산 초과</p>}
+            </>
+          ) : (
+            <p className="text-[13px] text-warning">등록 요금 확인 필요</p>
+          )}
         </div>
       </div>
 
-      {card && (
-        <div className="mt-4 grid gap-5 md:grid-cols-2">
-          <div>
-            {(card.reasons.length > 0 || card.evidenceSummaries.length > 0) && (
-              <ul className="mb-3 space-y-1 text-[13px] text-ink">
-                {[...card.reasons, ...card.evidenceSummaries].slice(0, 4).map((r) => <li key={r}>· {r}</li>)}
-              </ul>
-            )}
-            <FactorBars factors={card.factors} />
-          </div>
-          <div className="rounded-md bg-canvas px-4 py-3">
-            {card.workKrw !== null ? (
-              <>
-                <p className="mb-1 text-[12px] font-semibold text-muted">예상 결제액</p>
-                <ClientQuote workKrw={card.workKrw} />
-              </>
-            ) : (
-              <p className="text-[13px] text-warning">단가 조건 확인이 필요해 통역사 회신 후 견적이 확정됩니다.</p>
-            )}
+      {row.evidence.length > 0 && (
+        <ul className="mt-3 flex flex-wrap gap-1.5">
+          {row.evidence.slice(0, 3).map((e) => (
+            <li key={e} className="rounded-sm bg-canvas px-2 py-1 text-[12px] text-ink-2">{e}</li>
+          ))}
+        </ul>
+      )}
+
+      {activeOffer?.pendingTerms && (
+        <div className="mt-3 rounded-md border border-warning/25 bg-warning-soft px-3 py-2 text-[13px]">
+          <p className="font-semibold text-ink">업무 범위 변경 제안</p>
+          <p className="text-ink-2">{activeOffer.pendingTerms.scope} · 새 통역료 {formatKrw(activeOffer.pendingTerms.workKrw)}</p>
+          <div className="mt-2 flex gap-2">
+            <button type="button" className={btnPrimary} disabled={!!busy} onClick={() => run('terms-yes', () => omniApi.respondTermsChange(activeOffer.id, true), '응답하지 못했습니다.')}>변경 조건 동의</button>
+            <button type="button" className={btnSecondary} disabled={!!busy} onClick={() => run('terms-no', () => omniApi.respondTermsChange(activeOffer.id, false), '응답하지 못했습니다.')}>기존 조건 유지</button>
           </div>
         </div>
       )}
 
-      {!selected && canSelect && (
-        <div className="mt-4 flex justify-end">
-          <button type="button" className={btnPrimary} disabled={!accepted || busy} onClick={onSelect}>
-            {busy && <Spinner />}
-            {accepted ? '이 통역사로 선택' : '통역사 수락 후 선택 가능'}
-          </button>
+      {(detail || paying) && workKrw !== null && (
+        <div className="mt-3 max-w-md rounded-md bg-canvas px-4 py-3">
+          <ClientQuote workKrw={workKrw} />
         </div>
       )}
+
+      {err && <div className="mt-3"><Notice tone="danger">{err}</Notice></div>}
+
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        {booked ? (
+          <Link href="/client/bookings" className={btnPrimary}>예약 보기</Link>
+        ) : paying ? (
+          <>
+            <button
+              type="button"
+              className={btnPrimary}
+              disabled={!!busy}
+              onClick={() =>
+                run('pay', async () => {
+                  const b = await omniApi.createBooking(requestId, activeOffer!.id)
+                  await omniApi.payBooking(b.id)
+                  setPaying(false)
+                }, '결제하지 못했습니다.')
+              }
+            >
+              {busy === 'pay' && <Spinner />}{formatKrw(charge ?? 0)} 카드 결제
+            </button>
+            <button type="button" className={btnSecondary} onClick={() => setPaying(false)}>취소</button>
+          </>
+        ) : agreed && !activeOffer?.pendingTerms ? (
+          <button type="button" className={btnPrimary} disabled={seatsFull} onClick={() => setPaying(true)}>
+            {seatsFull ? '자리 마감' : '이 조건으로 결제·예약'}
+          </button>
+        ) : activeOffer && !agreed && activeOffer.terms ? (
+          <span className="text-[13px] text-muted">{OFFER_STATUS_LABELS[status] ?? status} — 통역사가 수락하면 결제할 수 있어요</span>
+        ) : canDirect ? (
+          <button type="button" className={btnPrimary} disabled={!!busy} onClick={() => run('direct', () => omniApi.sendDirectRequest(requestId, row.interpreterId), '지정 의뢰를 보내지 못했습니다.')}>
+            {busy === 'direct' && <Spinner />}등록 요금으로 지정 의뢰
+          </button>
+        ) : null}
+        {!booked && activeOffer && (
+          <button type="button" className={btnSecondary} disabled={!!busy} onClick={() => run('withdraw', () => omniApi.withdrawOffer(requestId, activeOffer.id), '철회하지 못했습니다.')}>
+            요청 철회
+          </button>
+        )}
+        {workKrw !== null && !paying && (
+          <button type="button" className="text-[13px] text-brand hover:underline" onClick={() => setDetail(!detail)}>{detail ? '견적 접기' : '견적 상세'}</button>
+        )}
+        {activeOffer && (
+          <button type="button" className="text-[13px] text-brand hover:underline" onClick={() => setChat(!chat)}>{chat ? '채팅 닫기' : '채팅'}</button>
+        )}
+      </div>
+      {chat && activeOffer && <div className="mt-3"><ChatPanel offerId={activeOffer.id} counterpartLabel={row.displayName} /></div>}
     </article>
+  )
+}
+
+function PostingControl({ data, requestId, onChanged }: { data: CandidatesResponse; requestId: string; onChanged: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const { postingState, headcount, confirmedCount, budget } = data.request
+  const open = postingState === 'OPEN'
+
+  async function toggle() {
+    setBusy(true)
+    setErr('')
+    try {
+      if (open) await omniApi.closePosting(requestId)
+      else await omniApi.publishPosting(requestId)
+      onChanged()
+    } catch (e) {
+      setErr(errorMessage(e, '공고 상태를 바꾸지 못했습니다.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="rounded-lg border border-line bg-surface p-5">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[14px] font-semibold text-ink">공고</p>
+        <Badge tone={open ? 'success' : 'neutral'}>{open ? '게시 중' : postingState === 'CLOSED' ? '마감' : postingState === 'WITHDRAWN' ? '내림' : '미게시'}</Badge>
+      </div>
+      <p className="mt-2 text-[13px] text-muted">
+        확정 {confirmedCount}/{headcount}명 ·{' '}
+        {budget ? `${budget.kind === 'TOTAL' ? '총 결제액(수수료 포함)' : '통역료(수수료 제외)'} ${formatKrw(budget.capKrw)} 이내` : '예산 미입력 — 공고에는 예산이 필요합니다'}
+      </p>
+      <p className="mt-2 text-[12px] leading-relaxed text-subtle">
+        공고를 올리면 일정·언어·예산이 맞는 통역사가 희망 통역료를 한 번 제시해 지원합니다. 게시·지원·마감은 무료이며, 공고 중에도 추천 후보에게 지정 의뢰할 수 있습니다.
+      </p>
+      {err && <div className="mt-2"><Notice tone="danger">{err}</Notice></div>}
+      {postingState !== 'CLOSED' && confirmedCount < headcount && (
+        <button type="button" className={(open ? btnSecondary : btnPrimary) + ' mt-3 w-full'} disabled={busy || (!open && !budget)} onClick={() => void toggle()}>
+          {busy && <Spinner />}{open ? '공고 마감' : '공고 올리기'}
+        </button>
+      )}
+    </div>
   )
 }
 
 function RequestView() {
   const id = useSearchParams().get('id') ?? ''
+  const [sort, setSort] = useState<CandidateSort>('RECOMMENDED')
   const req = useSWR(id ? ['hospital/requests', id] : null, () => requestsApi.getInterpretRequest(id))
-  const offers = useSWR(id ? ['hospital/requests/offers', id] : null, () => offersApi.listRequestOffers(id))
-  const [busy, setBusy] = useState('')
-  const [actionError, setActionError] = useState('')
+  const cands = useSWR(id ? ['omni/candidates', id, sort] : null, () => omniApi.getCandidates(id, sort), { refreshInterval: 30000 })
 
   if (!id) return <Page><Empty title="의뢰 번호가 없습니다"><Link href="/client" className="text-brand underline">내 의뢰로 이동</Link></Empty></Page>
   if (req.isLoading) return <Page><p className="text-[14px] text-muted">불러오는 중…</p></Page>
@@ -145,26 +268,12 @@ function RequestView() {
 
   const r = req.data
   const omni = readOmniRequest(r)
-  const list = [...(offers.data ?? [])]
-    .filter((o) => !['declined', 'withdrawn', 'expired'].includes((o.status ?? '').toLowerCase()))
-    .sort((a, b) => (b.matchScore ?? 0) - (a.matchScore ?? 0))
-    .slice(0, 3)
-  const chosenId = r.assignedInterpreterId ?? list.find((o) => (o.status ?? '').toLowerCase() === 'selected')?.interpreterId ?? null
-  const chosen = chosenId ? list.find((o) => o.interpreterId === chosenId) ?? null : null
-  const chosenCard = readCard(chosen?.scoreBreakdown)
-  const cancelled = r.status === 'cancelled'
-
-  async function select(offer: RequestOffer) {
-    setBusy(offer.id)
-    setActionError('')
-    try {
-      await offersApi.selectOffer(id, offer.id)
-      await Promise.all([req.mutate(), offers.mutate()])
-    } catch (err) {
-      setActionError(errorMessage(err, '선택하지 못했습니다.'))
-    } finally {
-      setBusy('')
-    }
+  const cancelled = r.status === 'cancelled' || r.omniStage === 'cancelled'
+  const data = cands.data
+  const seatsFull = !!data && data.request.confirmedCount >= data.request.headcount
+  const refresh = () => {
+    void cands.mutate()
+    void req.mutate()
   }
 
   return (
@@ -178,31 +287,30 @@ function RequestView() {
       <div className="grid gap-5 lg:grid-cols-[1fr_22rem]">
         <div className="min-w-0 space-y-5">
           <Section
-            title="추천 통역사"
-            desc="검증된 직접 통역 경력·유사 프로젝트·관련 직무를 기준으로 최대 3명을 보여 드립니다. 통역사가 조건을 수락하면 선택할 수 있습니다."
-            aside={<button type="button" className="text-[13px] text-brand hover:underline" onClick={() => offers.mutate()}>새로고침</button>}
+            title="후보"
+            desc="추천 후보와 공고 지원자를 함께 보여 드립니다. 추천 순위와 관계없이 원하는 통역사를 고르세요. 금액은 옴니 수수료·부가세를 포함한 총 결제예정액입니다."
+            aside={
+              <div className="flex items-center gap-2 text-[13px]">
+                <button type="button" className={sort === 'RECOMMENDED' ? 'font-semibold text-ink' : 'text-brand hover:underline'} onClick={() => setSort('RECOMMENDED')}>추천순</button>
+                <span className="text-subtle">·</span>
+                <button type="button" className={sort === 'TOTAL_ASC' ? 'font-semibold text-ink' : 'text-brand hover:underline'} onClick={() => setSort('TOTAL_ASC')}>총액 낮은 순</button>
+              </div>
+            }
           >
-            {actionError && <div className="mb-3"><Notice tone="danger">{actionError}</Notice></div>}
-            {offers.error ? (
-              <Notice tone="danger">{errorMessage(offers.error, '추천 목록을 불러오지 못했습니다.')}</Notice>
-            ) : offers.isLoading ? (
+            {!omni ? (
+              <Notice tone="neutral">이전 방식의 의뢰입니다. 후보 추천은 OMNI 의뢰에서만 제공됩니다.</Notice>
+            ) : cands.error ? (
+              <Notice tone="danger">{errorMessage(cands.error, '후보를 불러오지 못했습니다.')}</Notice>
+            ) : !data ? (
               <p className="text-[13px] text-muted">불러오는 중…</p>
-            ) : list.length === 0 ? (
-              <Empty title="추천을 준비하고 있습니다">
-                조건에 맞는 통역사를 찾는 중입니다. 후보가 부족하면 날짜·지역·예산 조건을 조정하거나, 인증 통역사 대상 제한 모집으로 전환할 수 있습니다.
+            ) : data.rows.length === 0 ? (
+              <Empty title="조건에 맞는 후보가 아직 없습니다">
+                공고를 올리면 조건이 맞는 통역사가 직접 지원할 수 있습니다. 날짜·지역·예산 조건을 조정해 보셔도 좋습니다.
               </Empty>
             ) : (
               <div className="space-y-3">
-                {list.map((o, i) => (
-                  <OfferCard
-                    key={o.id}
-                    offer={o}
-                    rank={i + 1}
-                    canSelect={!chosenId && !cancelled}
-                    selected={!!chosenId && o.interpreterId === chosenId}
-                    onSelect={() => select(o)}
-                    busy={busy === o.id}
-                  />
+                {data.rows.map((row) => (
+                  <CandidateCard key={row.interpreterId} row={row} requestId={id} seatsFull={seatsFull || cancelled} onChanged={refresh} />
                 ))}
               </div>
             )}
@@ -218,25 +326,17 @@ function RequestView() {
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-6 lg:self-start">
-          <div className="rounded-lg border border-line bg-surface p-5">
-            <p className="text-[14px] font-semibold text-ink">결제</p>
-            {chosenCard?.workKrw != null ? (
-              <>
-                <div className="mt-2"><ClientQuote workKrw={chosenCard.workKrw} /></div>
-                <button type="button" className={btnPrimary + ' mt-4 w-full'} disabled>카드 결제</button>
-                <p className="mt-2 text-[12px] leading-relaxed text-subtle">
-                  카드 결제는 PG(토스페이먼츠) 계약 후 활성화됩니다. 결제 금액은 서버의 고정 견적으로 확정되며, 승인 후 예약이 확정됩니다.
-                </p>
-              </>
-            ) : chosenId ? (
-              <p className="mt-2 text-[13px] text-warning">선택한 통역사의 단가 확인 후 견적이 발행됩니다.</p>
-            ) : (
-              <p className="mt-2 text-[13px] text-muted">통역사를 선택하면 약정 통역료·옴니 중개수수료(30%)·수수료 부가세(10%)가 표시됩니다.</p>
-            )}
+          {omni && data && !cancelled && <PostingControl data={data} requestId={id} onChanged={refresh} />}
+          <div className="rounded-lg border border-line bg-surface p-5 text-[12px] leading-relaxed text-muted">
+            <p className="mb-1 text-[13px] font-semibold text-ink">진행 방법</p>
+            <ol className="list-decimal space-y-1 pl-4">
+              <li>지정 의뢰는 통역사 등록 요금으로 보냅니다. 통역사가 수락하면 결제할 수 있어요.</li>
+              <li>공고 지원자는 제출한 금액이 적용되며 바로 결제할 수 있어요.</li>
+              <li>결제가 승인돼야 예약이 확정되고, 1명 공고는 자동 마감됩니다.</li>
+              <li>휴대폰 번호는 첫 근무일 전날 00:00부터 서로 볼 수 있어요. 그 전에는 옴니 채팅을 이용합니다.</li>
+            </ol>
+            <Link href="/client/bookings" className="mt-3 inline-block text-brand hover:underline">내 예약 보기 →</Link>
           </div>
-          <p className="px-1 text-[12px] leading-relaxed text-subtle">
-            통역 완료가 확인되면 옴니가 통역사 실지급액을 지급대행사에 자동 요청합니다. 거래명세에는 통역사 보수와 옴니 중개수수료·부가세가 구분되어 표시됩니다.
-          </p>
         </aside>
       </div>
     </Page>

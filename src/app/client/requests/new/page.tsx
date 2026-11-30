@@ -14,7 +14,7 @@ import {
 } from '@/components/omni/ui'
 import { emptyIndustry } from '@/lib/omni/candidate'
 import {
-  DELIVERY_LABELS, EXPENSE_KIND_LABELS, EXPENSE_PROVISION_LABELS, LANGUAGES, MODE_LABELS, MOVEMENT_LABELS,
+  DELIVERY_LABELS, EXPENSE_KIND_LABELS, EXPENSE_PROVISION_LABELS, FORM_EXPENSE_KINDS, PROVIDED_ONLY_KINDS, LANGUAGES, MODE_LABELS, MOVEMENT_LABELS,
   PLACE_TYPE_LABELS, PURPOSE_LABELS, REQUIRED_INDUSTRY_LABELS, ROLE_LABELS, SCHEDULE_LABELS, WORKPLACE_LABELS, formatKrw,
 } from '@/lib/omni/labels'
 import { maxWorkForCharge } from '@/lib/omni/pricing'
@@ -67,7 +67,8 @@ export default function NewRequestPage() {
   const [budgetKind, setBudgetKind] = useState<'NONE' | 'WORK' | 'TOTAL'>('TOTAL')
   const [budgetCap, setBudgetCap] = useState('')
   const [expenses, setExpenses] = useState<Record<ExpenseKind, ExpenseProvision>>({
-    MEAL: 'DIRECT', GROUND: 'NONE', AIR: 'NONE', LODGING: 'NONE', OTHER: 'NONE',
+    // 식대·국내교통은 화면에서 받지 않는다(2026-11-30 운영 결정) — 상태·전송 코드는 복구 대비로 유지
+    MEAL: 'NONE', GROUND: 'NONE', AIR: 'NONE', LODGING: 'NONE', OTHER: 'NONE',
   })
   const [tasks, setTasks] = useState<Task[]>([])
   const [brief, setBrief] = useState('')
@@ -350,7 +351,21 @@ export default function NewRequestPage() {
               )}
             </div>
             <div className="mt-4 grid gap-2 sm:grid-cols-2">
-              {EXPENSE_KINDS.map((k) => (
+              {PROVIDED_ONLY_KINDS.map((k) => (
+                <label key={k} className="flex items-center gap-2 text-[13px] text-ink-2">
+                  <input
+                    type="checkbox"
+                    className="accent-brand"
+                    checked={expenses[k] !== 'NONE'}
+                    onChange={(e) => setExpenses({ ...expenses, [k]: e.target.checked ? 'DIRECT' : 'NONE' })}
+                  />
+                  {k === 'AIR' ? '항공권' : '숙박'} 제공 (의뢰사가 직접 예약)
+                </label>
+              ))}
+            </div>
+            <p className="mt-1 text-[12px] text-subtle">항공권·숙박은 제공 여부만 표시합니다. 의뢰사가 직접 결제한 항공·숙박은 플랫폼 결제·환불에 포함되지 않습니다.</p>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              {FORM_EXPENSE_KINDS.filter((k) => !PROVIDED_ONLY_KINDS.includes(k)).map((k) => (
                 <label key={k} className="grid grid-cols-[5rem_1fr] items-center gap-2 text-[13px] text-ink-2">
                   <span>{EXPENSE_KIND_LABELS[k]}</span>
                   <select className={selectCls} value={expenses[k]} onChange={(e) => setExpenses({ ...expenses, [k]: e.target.value as ExpenseProvision })}>
@@ -364,7 +379,7 @@ export default function NewRequestPage() {
 
           <Section title="6. 의뢰 설명·자료">
             <div className="space-y-4">
-              <Field label="의뢰 설명" required hint="통역사에게 공개되는 요약입니다. 비공개 브리핑 파일은 확정 후 전달합니다.">
+              <Field label="의뢰 설명" required hint="통역사에게 공개되는 요약입니다. 전화번호·이메일·메신저 아이디는 적지 마세요(공개 시 가려집니다). 비공개 브리핑 파일은 확정 후 전달합니다.">
                 <textarea rows={4} className={textareaCls} value={brief} onChange={(e) => setBrief(e.target.value)} placeholder="배터리 전해액 공급사의 수출 상담. 유급 통역 10시간으로 견적 요청." />
               </Field>
               <div>
@@ -382,11 +397,11 @@ export default function NewRequestPage() {
                 <button type="button" className={btnGhost} onClick={() => setTasks([...tasks, { name: '', included: true, estimatedMinutes: 0 }])}>+ 업무 추가</button>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="현지 거주">
+                <Field label="해외 행사 모집 방식" hint="해외 행사는 한국에서 함께 출발할 통역사인지, 현지에 체류 중인 통역사를 모집하는지 구분해 주세요.">
                   <select className={selectCls} value={localResidence} onChange={(e) => setLocalResidence(e.target.value as typeof localResidence)}>
-                    <option value="NONE">조건 없음</option>
-                    <option value="PREFERRED">현지 거주 우대</option>
-                    <option value="REQUIRED">현지 거주 필수</option>
+                    <option value="NONE">한국 출발 동행 (국내 행사는 해당 없음)</option>
+                    <option value="PREFERRED">현지 체류 통역사 우대</option>
+                    <option value="REQUIRED">현지 체류 통역사 모집</option>
                   </select>
                 </Field>
                 <Field label="필요 자격" hint="쉼표로 구분 (예: 보안 서약, 통역사 자격증)">

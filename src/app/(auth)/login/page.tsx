@@ -111,6 +111,16 @@ export default function LoginPage() {
           {loading ? '로그인 중...' : '로그인'}
         </button>
       </form>
+
+      <div className="mt-6 border-t border-line pt-5 text-center">
+        <p className="text-[13px] text-muted">크루(makcrew) 통역사이신가요?</p>
+        <Link
+          href="/login/crew"
+          className="mt-2 inline-flex h-11 w-full items-center justify-center rounded-md border border-line-strong text-[14px] font-semibold text-ink transition-colors hover:border-brand hover:text-brand"
+        >
+          크루 계정으로 로그인
+        </Link>
+      </div>
     </AuthShell>
   )
 }

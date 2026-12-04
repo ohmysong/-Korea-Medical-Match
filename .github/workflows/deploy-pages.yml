@@ -29,6 +29,8 @@ jobs:
         env:
           # omnihub.co.kr (커스텀 도메인, 루트 경로) — 백엔드는 같은 도메인의 api 서브도메인
           NEXT_PUBLIC_API_BASE_URL: https://api.omnihub.co.kr/api
+          # 크루(makcrew) Firebase 웹 API 키 — 공개 값(크루 웹앱에도 그대로 실림). '크루 계정으로 로그인'에서 사용
+          NEXT_PUBLIC_CREW_FIREBASE_API_KEY: AIzaSyAmpgKdO-nB4XHABI-9o1zKoURPAOkn674
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ./out

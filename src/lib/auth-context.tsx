@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, type ReactNode } from 'react'
 import useSWR from 'swr'
 import * as authApi from '@/lib/api/auth'
 import { getStoredToken, getStoredUser, setStoredToken, setStoredUser } from '@/lib/api/client'
-import type { AuthenticatedUser } from '@/lib/api/types'
+import type { AuthenticatedUser, LoginResponse } from '@/lib/api/types'
 
 interface StoredAuth {
   token: string | null
@@ -17,6 +17,8 @@ interface AuthContextValue {
   /** true until the initial localStorage check on mount completes */
   loading: boolean
   login: (email: string, password: string) => Promise<AuthenticatedUser>
+  /** 다른 경로(크루 계정으로 로그인 등)로 받은 옴니 토큰을 세션으로 저장 */
+  setSession: (res: LoginResponse) => Promise<AuthenticatedUser>
   logout: () => void
 }
 
@@ -34,15 +36,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     revalidateOnReconnect: false,
   })
 
-  const login = useCallback(
-    async (email: string, password: string) => {
-      const res = await authApi.login(email, password)
+  const setSession = useCallback(
+    async (res: LoginResponse) => {
       setStoredToken(res.accessToken)
       setStoredUser(res.user)
       await mutate({ token: res.accessToken, user: res.user }, { revalidate: false })
       return res.user
     },
     [mutate]
+  )
+
+  const login = useCallback(
+    async (email: string, password: string) => setSession(await authApi.login(email, password)),
+    [setSession]
   )
 
   const logout = useCallback(() => {
@@ -56,6 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     token: data?.token ?? null,
     loading: data === undefined,
     login,
+    setSession,
     logout,
   }
 

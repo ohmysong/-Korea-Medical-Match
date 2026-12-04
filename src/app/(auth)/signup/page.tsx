@@ -176,6 +176,15 @@ export default function SignupPage() {
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-5">
+          {role === 'interpreter' && (
+            <p className="rounded-md border border-line bg-wash px-3.5 py-3 text-[13px] leading-relaxed text-ink-2">
+              크루(makcrew) 통역사라면{' '}
+              <Link href="/login/crew" className="font-semibold text-brand hover:text-brand-hover">
+                크루 계정으로 로그인
+              </Link>
+              에서 바로 옴니 통역사로 시작할 수 있습니다.
+            </p>
+          )}
           <div className="grid gap-5 sm:grid-cols-2 sm:gap-3">
             <div>
               <FieldLabel htmlFor="su-name" required>이름</FieldLabel>

@@ -44,7 +44,7 @@ export default function SignupPage() {
     if (!form.name) e.name = '이름을 입력해주세요'
     if (!form.email) e.email = '이메일을 입력해주세요'
     if (role === 'client' && !form.organization) e.organization = '회사·기관명을 입력해주세요'
-    if (role === 'client' && !form.phone) e.phone = '담당자 연락처를 입력해주세요'
+    if (!form.phone.trim()) e.phone = role === 'client' ? '담당자 연락처를 입력해주세요' : '연락처를 입력해주세요'
     if (role === 'client' && form.password.length < 12) e.password = '비밀번호는 12자 이상으로 정해주세요'
     if (role === 'client' && form.password !== form.passwordConfirm) e.passwordConfirm = '비밀번호가 서로 다릅니다'
     if (!form.agreeTerms) e.agreeTerms = '이용약관에 동의해주세요'
@@ -85,7 +85,7 @@ export default function SignupPage() {
       await submitPublicApplication({
         nameKr: form.name,
         email: form.email,
-        phone: form.phone || null,
+        phone: form.phone.trim(),
         country: form.country || null,
         agreePrivacy: form.agreePrivacy,
         payload: { source: 'omni-signup', role: 'interpreter' },
@@ -232,7 +232,7 @@ export default function SignupPage() {
           </div>
 
           <div>
-            <FieldLabel htmlFor="su-phone" required={role === 'client'}>연락처</FieldLabel>
+            <FieldLabel htmlFor="su-phone" required>연락처</FieldLabel>
             <input
               id="su-phone"
               type="tel"

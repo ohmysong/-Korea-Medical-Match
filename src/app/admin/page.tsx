@@ -38,6 +38,7 @@ export default function AdminDashboard() {
   }, 0)
 
   const err = requests.error ?? applicants.error
+  const newApplicants = apps.filter((a) => a.status === 'new')
 
   return (
     <Page wide>
@@ -46,7 +47,7 @@ export default function AdminDashboard() {
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="추천 대기 의뢰" value={open.length} sub={`전체 ${omniReqs.length}건`} />
-        <Stat label="승인 통역사" value={approved.length} sub={`지원자 ${apps.length}명`} />
+        <Stat label="승인 통역사" value={approved.length} sub={`지원자 ${apps.length}명 · 신규 ${newApplicants.length}명`} />
         <Stat label="추천 노출 가능" value={ready} sub="전문 산업 + 요금표 등록" />
         <Stat label="증빙 검토 대기" value={pendingEvidence} sub="프로젝트·회사 경력" />
       </div>
@@ -63,6 +64,24 @@ export default function AdminDashboard() {
                   <p className="text-muted">
                     {r.hospitalName ?? '-'} · {omni!.industry.primaryCode ? industryPathLabel(omni!.industry.primaryCode) : omni!.industry.otherText}
                   </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+
+        <Section title="신규 통역사 지원자" aside={<Link href="/admin/interpreters" className="text-[13px] text-brand hover:underline">전체 보기</Link>}>
+          {newApplicants.length === 0 ? (
+            <p className="text-[13px] text-muted">새 지원자가 없습니다.</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {newApplicants.slice(0, 8).map((a) => (
+                <li key={a.id} className="flex items-center justify-between gap-3 py-2.5 text-[13px]">
+                  <span>
+                    <span className="font-semibold text-ink">{a.nameKr || a.nameEn || '-'}</span>
+                    <span className="ml-2 text-muted">{a.email ?? ''}</span>
+                  </span>
+                  <span className="tabular text-subtle">{a.createdAt ? String(a.createdAt).slice(0, 10) : ''}</span>
                 </li>
               ))}
             </ul>

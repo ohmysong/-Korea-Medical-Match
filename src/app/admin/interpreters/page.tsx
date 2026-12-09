@@ -164,6 +164,21 @@ function DetailModal({
   const [memo, setMemo] = useState(applicant.adminMemo ?? '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [issued, setIssued] = useState<applicantsApi.IssuedAccount | null>(null)
+
+  async function issueAccount() {
+    setSaving(true)
+    setError('')
+    try {
+      const res = await applicantsApi.issueApplicantAccount(applicant.id)
+      setIssued(res)
+      if (res.created) onUpdated({ ...applicant, linkedUserId: res.userId })
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : '계정을 발급하지 못했습니다.')
+    } finally {
+      setSaving(false)
+    }
+  }
 
   async function patch(input: ApplicantInput) {
     setSaving(true)
@@ -243,6 +258,37 @@ function DetailModal({
                 <p className="text-gray-900 mt-0.5 break-words">{value}</p>
               </div>
             ))}
+          </div>
+
+          <div className="rounded-lg border border-gray-200 p-3">
+            <p className="text-xs text-gray-500">로그인 계정</p>
+            <p className="mt-1 text-gray-900">
+              {applicant.linkedUserId ? '있음' : '없음 — 비밀번호 없이 지원한 경우 로그인할 수 없습니다'}
+            </p>
+            <button
+              disabled={saving}
+              onClick={issueAccount}
+              className="mt-2 text-xs px-3 py-1.5 rounded-lg border border-blue-200 text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+            >
+              {applicant.linkedUserId ? '비밀번호 설정 링크 다시 만들기' : '로그인 계정 발급'}
+            </button>
+            {issued && (
+              <div className="mt-2 space-y-1 text-xs text-gray-700">
+                <p>
+                  {issued.created ? '계정을 만들었습니다. ' : ''}
+                  {issued.emailSent
+                    ? `${issued.email} 로 비밀번호 설정 메일을 보냈습니다.`
+                    : '메일을 보내지 못했습니다 — 아래 링크를 본인에게 직접 전달해 주세요.'}
+                </p>
+                <input
+                  readOnly
+                  value={issued.setupUrl}
+                  onFocus={(e) => e.currentTarget.select()}
+                  className="w-full border border-gray-200 rounded px-2 py-1 font-mono text-[11px]"
+                />
+                <p className="text-gray-400">링크는 {formatDate(issued.expiresAt)}까지 한 번만 쓸 수 있습니다.</p>
+              </div>
+            )}
           </div>
 
           <div>

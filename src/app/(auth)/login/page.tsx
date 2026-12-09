@@ -125,6 +125,10 @@ export default function LoginPage() {
         </button>
       </form>
 
+      <p className="mt-4 text-center text-[13px] text-muted">
+        <Link href="/find-account" className="hover:text-brand">아이디·비밀번호 찾기</Link>
+      </p>
+
       <div className="mt-6 border-t border-line pt-5 text-center">
         <p className="text-[13px] text-muted">크루(makcrew) 통역사이신가요?</p>
         <Link

@@ -40,3 +40,17 @@ export function submitPublicApplication(input: ApplicantInput) {
     body: JSON.stringify(input),
   })
 }
+
+export interface IssuedAccount {
+  userId: string
+  email: string
+  created: boolean
+  setupUrl: string
+  expiresAt: string
+  emailSent: boolean
+}
+
+/** 운영자: 지원자에게 로그인 계정 발급(없으면 생성) + 비밀번호 설정 링크 */
+export function issueApplicantAccount(id: string) {
+  return apiFetch<IssuedAccount>(`/admin/applicants/${encodeURIComponent(id)}/issue-account`, { method: 'POST' })
+}

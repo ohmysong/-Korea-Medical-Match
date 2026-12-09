@@ -3,8 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { ApiError } from '@/lib/api/client'
-import { submitPublicApplication } from '@/lib/api/applicants'
-import { clientSignup } from '@/lib/api/auth'
+import { clientSignup, interpreterSignup } from '@/lib/api/auth'
 import AuthShell, { FieldError, FieldLabel, fieldCls } from '@/components/auth/AuthShell'
 
 type Role = 'client' | 'interpreter'
@@ -45,8 +44,8 @@ export default function SignupPage() {
     if (!form.email) e.email = '이메일을 입력해주세요'
     if (role === 'client' && !form.organization) e.organization = '회사·기관명을 입력해주세요'
     if (!form.phone.trim()) e.phone = role === 'client' ? '담당자 연락처를 입력해주세요' : '연락처를 입력해주세요'
-    if (role === 'client' && form.password.length < 12) e.password = '비밀번호는 12자 이상으로 정해주세요'
-    if (role === 'client' && form.password !== form.passwordConfirm) e.passwordConfirm = '비밀번호가 서로 다릅니다'
+    if (form.password.length < 12) e.password = '비밀번호는 12자 이상으로 정해주세요'
+    if (form.password !== form.passwordConfirm) e.passwordConfirm = '비밀번호가 서로 다릅니다'
     if (!form.agreeTerms) e.agreeTerms = '이용약관에 동의해주세요'
     if (!form.agreePrivacy) e.agreePrivacy = '개인정보처리방침에 동의해주세요'
     setErrors(e)
@@ -82,17 +81,21 @@ export default function SignupPage() {
       return
     }
     try {
-      await submitPublicApplication({
-        nameKr: form.name,
-        email: form.email,
+      await interpreterSignup({
+        name: form.name.trim(),
+        email: form.email.trim(),
         phone: form.phone.trim(),
-        country: form.country || null,
+        country: form.country.trim() || null,
+        password: form.password,
         agreePrivacy: form.agreePrivacy,
-        payload: { source: 'omni-signup', role: 'interpreter' },
       })
-      setDone('통역사 지원서가 접수되었습니다. 운영자 검토·승인 후 로그인 계정이 발급되며, 이후 프로필·요금표·경력을 등록할 수 있습니다.')
+      setDone('통역사 가입이 완료되었습니다. 입력하신 이메일·비밀번호로 로그인해 프로필·요금표·경력을 등록해 주세요. 매칭 제안은 운영자 승인 후부터 받을 수 있습니다.')
     } catch (err) {
-      setSubmitError(err instanceof ApiError ? err.message : '지원서를 제출하지 못했습니다.')
+      setSubmitError(
+        err instanceof ApiError && err.status === 409
+          ? '이미 가입된 이메일입니다. 로그인하거나, 비밀번호가 기억나지 않으면 로그인 화면의 비밀번호 찾기를 이용해 주세요.'
+          : err instanceof ApiError ? err.message : '가입하지 못했습니다.',
+      )
     } finally {
       setLoading(false)
     }
@@ -265,50 +268,48 @@ export default function SignupPage() {
           )}
 
           {role === 'client' && (
-            <>
-              <div>
-                <FieldLabel htmlFor="su-bizno">사업자등록번호</FieldLabel>
-                <input
-                  id="su-bizno"
-                  type="text"
-                  inputMode="numeric"
-                  value={form.businessNumber}
-                  onChange={(e) => set('businessNumber', e.target.value)}
-                  placeholder="123-45-67890 (선택)"
-                  className={fieldCls()}
-                />
-              </div>
-              <div className="grid gap-5 sm:grid-cols-2 sm:gap-3">
-                <div>
-                  <FieldLabel htmlFor="su-pw" required>비밀번호</FieldLabel>
-                  <input
-                    id="su-pw"
-                    type="password"
-                    autoComplete="new-password"
-                    value={form.password}
-                    onChange={(e) => set('password', e.target.value)}
-                    placeholder="12자 이상"
-                    aria-invalid={!!errors.password}
-                    className={fieldCls(!!errors.password)}
-                  />
-                  <FieldError id="su-pw-err">{errors.password}</FieldError>
-                </div>
-                <div>
-                  <FieldLabel htmlFor="su-pw2" required>비밀번호 확인</FieldLabel>
-                  <input
-                    id="su-pw2"
-                    type="password"
-                    autoComplete="new-password"
-                    value={form.passwordConfirm}
-                    onChange={(e) => set('passwordConfirm', e.target.value)}
-                    aria-invalid={!!errors.passwordConfirm}
-                    className={fieldCls(!!errors.passwordConfirm)}
-                  />
-                  <FieldError id="su-pw2-err">{errors.passwordConfirm}</FieldError>
-                </div>
-              </div>
-            </>
+            <div>
+              <FieldLabel htmlFor="su-bizno">사업자등록번호</FieldLabel>
+              <input
+                id="su-bizno"
+                type="text"
+                inputMode="numeric"
+                value={form.businessNumber}
+                onChange={(e) => set('businessNumber', e.target.value)}
+                placeholder="123-45-67890 (선택)"
+                className={fieldCls()}
+              />
+            </div>
           )}
+          <div className="grid gap-5 sm:grid-cols-2 sm:gap-3">
+            <div>
+              <FieldLabel htmlFor="su-pw" required>비밀번호</FieldLabel>
+              <input
+                id="su-pw"
+                type="password"
+                autoComplete="new-password"
+                value={form.password}
+                onChange={(e) => set('password', e.target.value)}
+                placeholder="12자 이상"
+                aria-invalid={!!errors.password}
+                className={fieldCls(!!errors.password)}
+              />
+              <FieldError id="su-pw-err">{errors.password}</FieldError>
+            </div>
+            <div>
+              <FieldLabel htmlFor="su-pw2" required>비밀번호 확인</FieldLabel>
+              <input
+                id="su-pw2"
+                type="password"
+                autoComplete="new-password"
+                value={form.passwordConfirm}
+                onChange={(e) => set('passwordConfirm', e.target.value)}
+                aria-invalid={!!errors.passwordConfirm}
+                className={fieldCls(!!errors.passwordConfirm)}
+              />
+              <FieldError id="su-pw2-err">{errors.passwordConfirm}</FieldError>
+            </div>
+          </div>
 
           <div className="space-y-1 rounded-md border border-line p-3">
             {([
@@ -352,7 +353,7 @@ export default function SignupPage() {
               className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-md bg-brand text-[15px] font-semibold text-white transition-colors duration-150 hover:bg-brand-hover active:bg-brand-press disabled:cursor-wait disabled:opacity-70"
             >
               {loading && <span aria-hidden className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />}
-              {loading ? '처리 중...' : role === 'interpreter' ? '지원서 제출' : '가입 신청'}
+              {loading ? '처리 중...' : role === 'interpreter' ? '가입하기' : '가입 신청'}
             </button>
           </div>
         </form>

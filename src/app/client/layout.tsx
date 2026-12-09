@@ -21,7 +21,13 @@ const NAV_GROUPS: PortalNavGroup[] = [
     label: '통역 의뢰',
     items: [{ href: '/client/requests/new', label: '새 의뢰 등록' }],
   },
-  { label: '설정', items: [{ href: '/client/profile', label: '기업 프로필' }] },
+  {
+    label: '설정',
+    items: [
+      { href: '/client/profile', label: '기업 프로필' },
+      { href: '/client/password', label: '비밀번호 변경' },
+    ],
+  },
 ]
 
 function ClientShell({ children }: { children: React.ReactNode }) {

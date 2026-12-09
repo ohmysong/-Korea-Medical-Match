@@ -72,3 +72,13 @@ export function findEmail(name: string, phone: string) {
     auth: false,
   })
 }
+
+/** 내 계정에 비밀번호가 설정돼 있는지 */
+export function passwordStatus() {
+  return apiFetch<{ hasPassword: boolean }>('/auth/password')
+}
+
+/** 비밀번호 변경 — 비밀번호가 아직 없는 계정은 currentPassword 없이 설정 */
+export function changePassword(input: { currentPassword?: string; newPassword: string }) {
+  return apiFetch<{ ok: true }>('/auth/password', { method: 'POST', body: JSON.stringify(input) })
+}

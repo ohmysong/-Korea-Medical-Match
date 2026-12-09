@@ -21,6 +21,7 @@ const NAV_GROUPS: PortalNavGroup[] = [
       { href: '/interpreter/projects', label: '프로젝트 경력' },
       { href: '/interpreter/availability', label: '가능 일정' },
       { href: '/interpreter/crew-link', label: '크루 계정 연결' },
+      { href: '/interpreter/password', label: '비밀번호 변경' },
     ],
   },
 ]

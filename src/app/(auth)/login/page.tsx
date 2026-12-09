@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/lib/auth-context'
@@ -14,12 +14,20 @@ const ROLE_REDIRECT: Record<UserRole, string> = {
   interpreter: '/interpreter',
 }
 
+const noopSubscribe = () => () => {}
+
 export default function LoginPage() {
   const router = useRouter()
   const { login } = useAuth()
   const [form, setForm] = useState({ email: '', password: '' })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  // 정적 내보내기라 useSearchParams 대신 주소를 직접 읽는다(서버 렌더에서는 false — 수화 불일치 방지)
+  const expired = useSyncExternalStore(
+    noopSubscribe,
+    () => new URLSearchParams(window.location.search).has('expired'),
+    () => false,
+  )
 
   function set(field: string, value: string) {
     setForm((prev) => ({ ...prev, [field]: value }))
@@ -63,6 +71,11 @@ export default function LoginPage() {
         </div>
       }
     >
+      {expired && !error && (
+        <div role="status" className="mb-5 rounded-md border border-line bg-wash px-3.5 py-3 text-[13px] text-ink-2">
+          로그인이 만료되었습니다. 다시 로그인해 주세요.
+        </div>
+      )}
       {error && (
         <div role="alert" className="mb-5 flex gap-2.5 rounded-md border border-danger/25 bg-danger-soft px-3.5 py-3 text-[13px] text-danger">
           <svg aria-hidden width="16" height="16" viewBox="0 0 16 16" fill="none" className="mt-px shrink-0">

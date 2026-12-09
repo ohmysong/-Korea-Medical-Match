@@ -44,6 +44,16 @@ export function setStoredUser(user: unknown | null) {
   }
 }
 
+let expiring = false
+
+function expireSession() {
+  setStoredToken(null)
+  setStoredUser(null)
+  if (typeof window === 'undefined' || expiring) return
+  expiring = true
+  window.location.assign('/login/?expired=1')
+}
+
 export class ApiError extends Error {
   status: number
   body: unknown
@@ -84,10 +94,8 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   if (!finalHeaders.has('Content-Type') && rest.body) {
     finalHeaders.set('Content-Type', 'application/json')
   }
-  if (auth) {
-    const token = getStoredToken()
-    if (token) finalHeaders.set('Authorization', `Bearer ${token}`)
-  }
+  const token = auth ? getStoredToken() : null
+  if (token) finalHeaders.set('Authorization', `Bearer ${token}`)
 
   let res: Response
   try {
@@ -100,6 +108,8 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   const data = text ? safeJsonParse(text) : null
 
   if (!res.ok) {
+    // 저장된 로그인이 만료·무효 — 빈 화면(예: '지원자가 없습니다')을 보여 주지 말고 다시 로그인시킨다
+    if (res.status === 401 && token) expireSession()
     throw new ApiError(res.status, extractMessage(data, res.status), data)
   }
 

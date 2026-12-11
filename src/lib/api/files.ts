@@ -1,7 +1,11 @@
 import { ApiError, apiFetch } from './client'
 
 /** 백엔드 managed-files — S3 에 직접 올리고(서명된 주소), 완료를 알려 검증받는다 */
-export type FilePurpose = 'interpreter_intro_media'
+export type FilePurpose =
+  | 'interpreter_intro_media'
+  | 'interpreter_certificate'
+  | 'interpreter_academic_certificate'
+  | 'interpreter_career_evidence'
 
 export interface ManagedFile {
   id: string

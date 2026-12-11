@@ -4,19 +4,20 @@
 import { useState } from 'react'
 import IndustryPicker from '@/components/omni/IndustryPicker'
 import IntroMediaUpload from '@/components/omni/IntroMediaUpload'
+import AttachedFiles from '@/components/omni/AttachedFiles'
+import { deleteFile } from '@/lib/api/files'
 import { useAuth } from '@/lib/auth-context'
 import {
   Badge, ChipGroup, Field, Notice, Page, PageHeader, Section, Spinner, btnGhost, btnPrimary, errorMessage, inputCls, selectCls, textareaCls,
 } from '@/components/omni/ui'
-import { industryChildren } from '@/lib/omni/catalog'
 import { emptyIndustry } from '@/lib/omni/candidate'
 import {
-  LANGUAGES, MODE_LABELS, PLACE_TYPE_LABELS, PURPOSE_LABELS, ROLE_LABELS, VERIFICATION_LABELS, WORKPLACE_LABELS, formatKrw, pairLabel,
+  COUNTRIES, LANGUAGES, MODE_LABELS, countryLabel, PLACE_TYPE_LABELS, PURPOSE_LABELS, ROLE_LABELS, VERIFICATION_LABELS, WORKPLACE_LABELS, formatKrw, pairLabel,
 } from '@/lib/omni/labels'
 import { useInterpreterProfile } from '@/lib/omni/use-interpreter-profile'
 import {
   MODES, PLACE_TYPES, PURPOSES, ROLES,
-  type Employment, type InterpreterProfile, type Mode, type Pair, type PlaceType, type Purpose, type Rate, type Residence, type Role, type Workplace,
+  type Certificate, type Degree, type Employment, type InterpreterProfile, type Mode, type Pair, type PlaceType, type Purpose, type Rate, type Residence, type Role, type Workplace,
 } from '@/lib/omni/types'
 
 const uid = (p: string) => `${p}-${Math.random().toString(36).slice(2, 8)}`
@@ -129,13 +130,20 @@ function ProfileForm({ initial, onSave, verificationOf }: {
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null)
   const set = (patch: Partial<InterpreterProfile>) => setP((prev) => ({ ...prev, ...patch }))
-  const roots = industryChildren(null)
+  const certificates = p.certificates ?? []
+  const degrees = p.degrees ?? []
+  const setCert = (id: string, patch: Partial<Certificate>) => set({ certificates: certificates.map((c) => (c.id === id ? { ...c, ...patch } : c)) })
+  const setDegree = (id: string, patch: Partial<Degree>) => set({ degrees: degrees.map((d) => (d.id === id ? { ...d, ...patch } : d)) })
+  /** 항목을 지우면 첨부한 증빙 파일도 저장소에서 지운다 (실패해도 항목 삭제는 진행) */
+  const dropFiles = (ids: string[] | undefined) => { for (const id of ids ?? []) deleteFile(id).catch(() => {}) }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     const problems: string[] = []
     if (!p.languagePairs.length || p.languagePairs.some((x) => x.from === x.to)) problems.push('언어쌍을 확인해 주세요.')
     if (!p.roles.length) problems.push('역할을 하나 이상 선택해 주세요.')
+    if (certificates.some((c) => !c.name.trim())) problems.push('자격명을 입력해 주세요.')
+    if (degrees.some((d) => !d.degree.trim() && !d.major.trim())) problems.push('학위 또는 전공을 입력해 주세요.')
     if (p.rates.some((r) => r.allowed && !(r.priceKrw && r.priceKrw > 0))) problems.push('가능 단가의 금액을 입력해 주세요.')
     if (problems.length) {
       setMsg({ tone: 'danger', text: problems.join(' ') })
@@ -144,7 +152,16 @@ function ProfileForm({ initial, onSave, verificationOf }: {
     setSaving(true)
     setMsg(null)
     try {
-      await onSave(p)
+      const cleanCerts = certificates.map((c) => ({ ...c, name: c.name.trim() }))
+      const cleanDegrees = degrees.map((d) => ({ ...d, degree: d.degree.trim(), major: d.major.trim(), school: d.school?.trim() || undefined }))
+      await onSave({
+        ...p,
+        certificates: cleanCerts,
+        credentials: Array.from(new Set(cleanCerts.map((c) => c.name).filter(Boolean))),
+        degrees: cleanDegrees,
+        degree: undefined,
+        major: undefined,
+      })
       setMsg({ tone: 'success', text: '저장했습니다. 수정한 경력 항목은 운영자 검토 후 추천에 반영됩니다.' })
     } catch (err) {
       setMsg({ tone: 'danger', text: errorMessage(err, '저장하지 못했습니다.') })
@@ -188,63 +205,46 @@ function ProfileForm({ initial, onSave, verificationOf }: {
           <Field label="역할"><ChipGroup options={ROLES} value={p.roles} onChange={(roles) => set({ roles })} labels={ROLE_LABELS} /></Field>
           <Field label="통역 방식"><ChipGroup options={MODES} value={p.modes} onChange={(modes) => set({ modes })} labels={MODE_LABELS} /></Field>
           <Field label="근무 형태"><ChipGroup options={['ONSITE', 'REMOTE'] as const} value={p.workplaces} onChange={(workplaces) => set({ workplaces: workplaces as Workplace[] })} labels={WORKPLACE_LABELS} /></Field>
-          <Field label="보유 자격" hint="쉼표로 구분 — 의뢰의 ‘필요 자격’과 정확히 일치해야 합니다.">
-            <input className={inputCls} defaultValue={p.credentials.join(', ')} onBlur={(e) => set({ credentials: csv(e.target.value) })} />
-          </Field>
         </div>
       </Section>
 
-      <Section title="전문 산업 (자기신고)" desc="검색·프로필 표시에 쓰입니다. 필수 경력 판정에는 검증된 프로젝트 경력만 사용합니다.">
-        <IndustryPicker value={p.industry} onChange={(industry) => set({ industry })} allowOther={false} question="주로 통역하는 산업을 고르세요." />
-      </Section>
-
-      <Section title="서비스 요금표" desc="통화 KRW. 언어 방향·역할·방식·목적·장소 유형별로 단가 또는 ‘불가’를 등록합니다.">
-        <RateEditor rates={p.rates} pairs={p.languagePairs} onChange={(rates) => set({ rates })} />
-      </Section>
-
-      <Section title="출장·일정">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="기본 도시"><input className={inputCls} value={p.homeCity} onChange={(e) => set({ homeCity: e.target.value })} /></Field>
-          <Field label="지방 출장 가능 지역" hint="쉼표로 구분 · ‘전국’ 가능">
-            <input className={inputCls} defaultValue={p.domesticRegions.join(', ')} onBlur={(e) => set({ domesticRegions: csv(e.target.value) })} />
-          </Field>
-          <Field label="해외 출장 가능 국가" hint="국가 코드, 쉼표로 구분 (예: US, VN)">
-            <input className={inputCls} defaultValue={p.overseasCountries.join(', ')} onBlur={(e) => set({ overseasCountries: csv(e.target.value).map((c) => c.toUpperCase()) })} />
-          </Field>
-          <label className="flex items-center gap-2 self-end pb-2 text-[13px] text-ink-2">
-            <input type="checkbox" className="accent-brand" checked={p.multiDay} onChange={(e) => set({ multiDay: e.target.checked })} />
-            연속 2일 이상 일정 가능
-          </label>
+      <Section title="보유 자격" desc="자격명은 의뢰의 ‘필요 자격’과 같은 이름이어야 조건에 맞습니다. 자격증을 첨부해 주세요.">
+        <div className="space-y-3">
+          {certificates.length === 0 && <p className="text-[13px] text-muted">등록된 자격이 없습니다.</p>}
+          {certificates.map((c) => (
+            <div key={c.id} className="rounded-md border border-line p-3">
+              <div className="flex items-end gap-2">
+                <div className="flex-1">
+                  <Field label="자격명" required><input className={inputCls} value={c.name} onChange={(e) => setCert(c.id, { name: e.target.value })} placeholder="통역번역사 1급" /></Field>
+                </div>
+                <button type="button" className={btnGhost} onClick={() => { dropFiles(c.fileIds); set({ certificates: certificates.filter((x) => x.id !== c.id) }) }}>삭제</button>
+              </div>
+              <div className="mt-2">
+                <AttachedFiles purpose="interpreter_certificate" userId={userId} fileIds={c.fileIds} onChange={(fileIds) => setCert(c.id, { fileIds })} label="자격증 첨부" />
+              </div>
+            </div>
+          ))}
+          <button type="button" className={btnGhost} onClick={() => set({ certificates: [...certificates, { id: uid('cert'), name: '', fileIds: [] }] })}>+ 자격 추가</button>
         </div>
       </Section>
 
-      <Section title="학력·전공">
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="학위"><input className={inputCls} value={p.degree ?? ''} onChange={(e) => set({ degree: e.target.value })} placeholder="학사" /></Field>
-          <Field label="전공"><input className={inputCls} value={p.major ?? ''} onChange={(e) => set({ major: e.target.value })} placeholder="화학공학" /></Field>
-          <Field label="통번역 교육">
-            <select className={selectCls} value={p.education} onChange={(e) => set({ education: e.target.value as InterpreterProfile['education'] })}>
-              <option value="NONE">미등록</option>
-              <option value="IN_PROGRESS">재학·이수 중</option>
-              <option value="COMPLETED">이수 완료</option>
-            </select>
-          </Field>
-        </div>
-        <div className="mt-4">
-          <p className="mb-1.5 text-[13px] font-medium text-ink-2">전공과 직접 관련된 대분류</p>
-          <div className="flex flex-wrap gap-1.5">
-            {roots.map((r) => {
-              const on = p.majorRootCodes.includes(r.code)
-              return (
-                <button key={r.code} type="button" aria-pressed={on}
-                  onClick={() => set({ majorRootCodes: on ? p.majorRootCodes.filter((c) => c !== r.code) : [...p.majorRootCodes, r.code] })}
-                  className={`h-7 rounded-full border px-2.5 text-[12px] ${on ? 'border-brand bg-brand-soft font-semibold text-brand' : 'border-line-strong text-ink-2 hover:border-ink'}`}>
-                  {r.label_ko}
-                </button>
-              )
-            })}
-          </div>
-          <p className="mt-1 text-[12px] text-subtle">운영자가 관리하는 산업–전공 연관표로 대체될 예정입니다.</p>
+      <Section title="학력·전공" desc="학위와 전공을 직접 적고 학위증을 첨부해 주세요. 여러 개 등록할 수 있습니다.">
+        <div className="space-y-3">
+          {degrees.length === 0 && <p className="text-[13px] text-muted">등록된 학위가 없습니다.</p>}
+          {degrees.map((d) => (
+            <div key={d.id} className="rounded-md border border-line p-3">
+              <div className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
+                <Field label="학위"><input className={inputCls} value={d.degree} onChange={(e) => setDegree(d.id, { degree: e.target.value })} placeholder="학사" /></Field>
+                <Field label="전공"><input className={inputCls} value={d.major} onChange={(e) => setDegree(d.id, { major: e.target.value })} placeholder="화학공학" /></Field>
+                <Field label="학교"><input className={inputCls} value={d.school ?? ''} onChange={(e) => setDegree(d.id, { school: e.target.value })} placeholder="선택 입력" /></Field>
+                <button type="button" className={btnGhost} onClick={() => { dropFiles(d.fileIds); set({ degrees: degrees.filter((x) => x.id !== d.id) }) }}>삭제</button>
+              </div>
+              <div className="mt-2">
+                <AttachedFiles purpose="interpreter_academic_certificate" userId={userId} fileIds={d.fileIds} onChange={(fileIds) => setDegree(d.id, { fileIds })} label="학위증 첨부" />
+              </div>
+            </div>
+          ))}
+          <button type="button" className={btnGhost} onClick={() => set({ degrees: [...degrees, { id: uid('deg'), degree: '', major: '', fileIds: [] }] })}>+ 학위 추가</button>
         </div>
       </Section>
 
@@ -293,6 +293,45 @@ function ProfileForm({ initial, onSave, verificationOf }: {
             )
           })}
           <button type="button" className={btnGhost} onClick={() => set({ residences: [...p.residences, { country: '', from: '', to: null, languages: ['en'] }] })}>+ 체류 추가</button>
+        </div>
+      </Section>
+
+      <Section title="전문 산업 (자기신고)" desc="검색·프로필 표시에 쓰입니다. 필수 경력 판정에는 검증된 프로젝트 경력만 사용합니다.">
+        <IndustryPicker value={p.industry} onChange={(industry) => set({ industry })} allowOther={false} maxSecondary={Infinity} question="주로 통역하는 산업을 모두 고르세요. 처음 고른 분야가 주산업입니다." />
+      </Section>
+
+      <Section title="서비스 요금표" desc="통화 KRW. 언어 방향·역할·방식·목적·장소 유형별로 단가 또는 ‘불가’를 등록합니다.">
+        <RateEditor rates={p.rates} pairs={p.languagePairs} onChange={(rates) => set({ rates })} />
+      </Section>
+
+      <Section title="출장·일정">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="기본 도시"><input className={inputCls} value={p.homeCity} onChange={(e) => set({ homeCity: e.target.value })} /></Field>
+          <Field label="지방 출장 가능 지역" hint="쉼표로 구분 · ‘전국’ 가능">
+            <input className={inputCls} defaultValue={p.domesticRegions.join(', ')} onBlur={(e) => set({ domesticRegions: csv(e.target.value) })} />
+          </Field>
+          <div>
+            <Field label="해외 출장 가능 국가">
+              <select className={selectCls} value="" onChange={(e) => e.target.value && set({ overseasCountries: [...p.overseasCountries, e.target.value] })}>
+                <option value="">국가 선택…</option>
+                {COUNTRIES.filter((c) => !p.overseasCountries.includes(c.code)).map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
+              </select>
+            </Field>
+            {p.overseasCountries.length > 0 && (
+              <ul className="mt-2 flex flex-wrap gap-1.5">
+                {p.overseasCountries.map((code) => (
+                  <li key={code} className="flex h-7 items-center gap-1 rounded-full border border-brand bg-brand-soft pl-2.5 pr-1 text-[12px] font-semibold text-brand">
+                    {countryLabel(code)}
+                    <button type="button" aria-label={`${countryLabel(code)} 빼기`} className="grid h-5 w-5 place-items-center rounded-full hover:bg-brand/10" onClick={() => set({ overseasCountries: p.overseasCountries.filter((c) => c !== code) })}>×</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <label className="flex items-center gap-2 self-end pb-2 text-[13px] text-ink-2">
+            <input type="checkbox" className="accent-brand" checked={p.multiDay} onChange={(e) => set({ multiDay: e.target.checked })} />
+            연속 2일 이상 일정 가능
+          </label>
         </div>
       </Section>
 

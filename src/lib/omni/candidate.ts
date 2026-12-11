@@ -26,8 +26,8 @@ export function emptyProfile(): InterpreterProfile {
     domesticRegions: [],
     overseasCountries: [],
     credentials: [],
-    degree: '',
-    major: '',
+    certificates: [],
+    degrees: [],
     majorRootCodes: [],
     education: 'NONE',
     employment: [],
@@ -36,11 +36,25 @@ export function emptyProfile(): InterpreterProfile {
   }
 }
 
-/** 저장된 payload 를 안전하게 프로필로 복원 (누락 필드는 기본값) */
+/** 저장된 payload 를 안전하게 프로필로 복원 (누락 필드는 기본값, 구버전 학위·자격 필드는 목록으로 옮긴다) */
 export function readProfile(raw: unknown): InterpreterProfile {
   const base = emptyProfile()
   if (!raw || typeof raw !== 'object') return base
-  return { ...base, ...(raw as Partial<InterpreterProfile>) }
+  const p: InterpreterProfile = { ...base, ...(raw as Partial<InterpreterProfile>) }
+  if (!p.degrees?.length && (p.degree?.trim() || p.major?.trim())) {
+    p.degrees = [{ id: 'deg-legacy', degree: p.degree?.trim() ?? '', major: p.major?.trim() ?? '', fileIds: [] }]
+  }
+  if (!p.certificates?.length && p.credentials.length) {
+    p.certificates = p.credentials.map((name, i) => ({ id: `cert-legacy-${i}`, name, fileIds: [] }))
+  }
+  return p
+}
+
+/** 프로필의 전공 목록 (복수 학위, 구버전 단일 전공 포함) */
+export function profileMajors(profile: InterpreterProfile): string[] {
+  const list = (profile.degrees ?? []).map((d) => d.major.trim()).filter(Boolean)
+  if (!list.length && profile.major?.trim()) list.push(profile.major.trim())
+  return Array.from(new Set(list))
 }
 
 export function selectionCodes(sel: IndustrySelection | undefined | null): string[] {
@@ -240,7 +254,8 @@ export function evidenceSummaries(profile: InterpreterProfile, req: RequestInput
   if (similar.length) out.push(`유사 목적 프로젝트 ${similar.length}건 · 최근 「${similar[similar.length - 1].title}」`)
   // 전공 근거 — 의뢰 산업과 직접·관련 대분류로 등록된 전공만 (요청서 예시 '전자공학 전공')
   const roots = [primary, ...req.industry.secondaryCodes].filter((c): c is string => !!c).map(rootOf)
-  if (profile.major?.trim() && roots.some((r) => r && profile.majorRootCodes.includes(r))) out.push(`${profile.major.trim()} 전공`)
+  const majors = profileMajors(profile)
+  if (majors.length && roots.some((r) => r && profile.majorRootCodes.includes(r))) out.push(`${majors.join('·')} 전공`)
   // 요청서 §1: 후보마다 공고와 관련된 실제 프로필 근거 최대 3개
   return out.slice(0, 3)
 }

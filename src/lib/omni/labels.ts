@@ -153,3 +153,28 @@ export function formatKrw(value: number | null | undefined) {
   if (value === null || value === undefined) return '-'
   return `${value.toLocaleString('ko-KR')}원`
 }
+
+/** 해외 출장 국가 고르기용 — ISO 3166-1 alpha-2. 이름은 브라우저의 한국어 국가명(없으면 코드) */
+const COUNTRY_CODES = [
+  'US', 'CN', 'JP', 'VN', 'TW', 'HK', 'SG', 'TH', 'ID', 'MY', 'PH', 'IN', 'MN', 'KZ', 'UZ', 'KH', 'MM', 'LA', 'BD',
+  'AE', 'SA', 'QA', 'KW', 'TR', 'IL', 'EG',
+  'DE', 'FR', 'GB', 'IT', 'ES', 'NL', 'BE', 'CH', 'AT', 'SE', 'NO', 'DK', 'FI', 'PL', 'CZ', 'HU', 'RO', 'PT', 'IE', 'RU', 'UA',
+  'CA', 'MX', 'BR', 'AR', 'CL', 'PE', 'CO',
+  'AU', 'NZ', 'ZA', 'NG', 'KE',
+]
+
+let regionNames: Intl.DisplayNames | null | undefined
+export function countryLabel(code: string) {
+  if (regionNames === undefined) {
+    try {
+      regionNames = new Intl.DisplayNames(['ko'], { type: 'region' })
+    } catch {
+      regionNames = null
+    }
+  }
+  return regionNames?.of(code.toUpperCase()) ?? code
+}
+
+export const COUNTRIES: { code: string; label: string }[] = COUNTRY_CODES
+  .map((code) => ({ code, label: countryLabel(code) }))
+  .sort((a, b) => a.label.localeCompare(b.label, 'ko'))

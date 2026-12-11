@@ -1,7 +1,7 @@
 'use client'
 
 // 산업 분야 선택 — 검색창 + 대분류 → 중분류 → 세부분야 단계 선택 (명세 §4 산업 사전과 검색 UX)
-// 주산업 1개 + 보조산업 최대 3개, 활성 세부분야 코드만 저장. 모르면 '직접 입력'.
+// 주산업 1개 + 보조산업(기본 최대 3개, maxSecondary 로 조정), 활성 세부분야 코드만 저장. 모르면 '직접 입력'.
 import { useMemo, useState } from 'react'
 import { industryChildren, industryLineage, industryNode, industryPathLabel, isActiveLeaf, searchIndustries, INDUSTRY_VERSION } from '@/lib/omni/catalog'
 import type { IndustrySelection } from '@/lib/omni/types'
@@ -14,11 +14,14 @@ export default function IndustryPicker({
   onChange,
   allowOther = true,
   question = '무슨 제품·기술·제도를 다루나요?',
+  maxSecondary = MAX_SECONDARY,
 }: {
   value: IndustrySelection
   onChange: (next: IndustrySelection) => void
   allowOther?: boolean
   question?: string
+  /** 보조산업 최대 개수 — 개수 제한이 없으면 Infinity */
+  maxSecondary?: number
 }) {
   const [query, setQuery] = useState('')
   const [browse, setBrowse] = useState<string | null>(null)
@@ -28,13 +31,13 @@ export default function IndustryPicker({
   const browseNodes = industryChildren(browse)
   const lineage = browse ? industryLineage(browse) : []
   const selected = value.primaryCode ? [value.primaryCode, ...value.secondaryCodes] : []
-  const full = selected.length >= 1 + MAX_SECONDARY
+  const full = selected.length >= 1 + maxSecondary
 
   function addLeaf(code: string) {
     if (!isActiveLeaf(code) || selected.includes(code)) return
     if (!value.primaryCode) {
       onChange({ version: INDUSTRY_VERSION, primaryCode: code, secondaryCodes: [], otherText: null })
-    } else if (value.secondaryCodes.length < MAX_SECONDARY) {
+    } else if (value.secondaryCodes.length < maxSecondary) {
       onChange({ ...value, version: INDUSTRY_VERSION, secondaryCodes: [...value.secondaryCodes, code] })
     }
   }
@@ -177,7 +180,9 @@ export default function IndustryPicker({
         </button>
       )}
       <p className="text-[12px] text-subtle">
-        주산업 1개, 보조산업 최대 {MAX_SECONDARY}개 · 사전 {INDUSTRY_VERSION}
+        {Number.isFinite(maxSecondary)
+          ? `주산업 1개, 보조산업 최대 ${maxSecondary}개`
+          : '처음 고른 분야가 주산업, 나머지는 보조산업 · 개수 제한 없음'} · 사전 {INDUSTRY_VERSION}
       </p>
     </div>
   )

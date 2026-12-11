@@ -11,6 +11,7 @@ import * as offersApi from '@/lib/api/offers'
 import * as interpreterApi from '@/lib/api/interpreter'
 import type { Applicant, InterpretRequest } from '@/lib/api/types'
 import FactorBars from '@/components/omni/FactorBars'
+import { AttachedFilesView } from '@/components/omni/AttachedFiles'
 import { Badge, Empty, Notice, Page, PageHeader, Section, Spinner, btnGhost, btnPrimary, errorMessage } from '@/components/omni/ui'
 import { INDUSTRY_VERSION, industryPathLabel, industryTree } from '@/lib/omni/catalog'
 import { sessionDateRange, slotStates, type AvailabilityRow } from '@/lib/omni/availability'
@@ -102,17 +103,37 @@ function VerifyPanel({ row, onSaved }: { row: Row; onSaved: (a: Applicant) => vo
     <div className="mt-3 space-y-3 border-t border-line pt-3 text-[13px]">
       {err && <Notice tone="danger">{err}</Notice>}
       <div>
-        <p className="mb-1 font-semibold text-ink">프로젝트 경력 ({profile.projects.length})</p>
+        <p className="mb-1 font-semibold text-ink">통역·프로젝트 경력 ({profile.projects.length})</p>
         {profile.projects.length === 0 && <p className="text-muted">없음</p>}
         <ul className="space-y-1.5">
           {profile.projects.map((p, i) => (
             <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-sm bg-canvas px-2 py-1.5">
               <span className="min-w-0">
-                <span className="font-medium text-ink">{p.title}</span>
+                <span className="font-medium text-ink">{p.kind === 'INTERPRETATION' ? '[통역 경력] ' : '[프로젝트] '}{p.title}</span>
                 <span className="text-muted"> · {p.organizer} · {p.workedDates.length}일 · {p.interpreted ? '직접 통역' : '간접'} · {p.industry.primaryCode ?? '-'}</span>
                 <span className="ml-1 text-subtle">[{VERIFICATION_LABELS[p.verification]}]</span>
+                <span className="mt-1 block"><AttachedFilesView purpose="interpreter_career_evidence" userId={applicant.linkedUserId} fileIds={p.fileIds} /></span>
               </span>
               {buttons('project', i, p.verification)}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div>
+        <p className="mb-1 font-semibold text-ink">학위 ({profile.degrees?.length ?? 0}) · 보유 자격 ({profile.certificates?.length ?? 0})</p>
+        {!profile.degrees?.length && !profile.certificates?.length && <p className="text-muted">없음</p>}
+        <ul className="space-y-1.5">
+          {(profile.degrees ?? []).map((d) => (
+            <li key={d.id} className="rounded-sm bg-canvas px-2 py-1.5">
+              <span className="font-medium text-ink">{[d.degree, d.major].filter(Boolean).join(' · ')}</span>
+              {d.school && <span className="text-muted"> · {d.school}</span>}
+              <span className="mt-1 block"><AttachedFilesView purpose="interpreter_academic_certificate" userId={applicant.linkedUserId} fileIds={d.fileIds} /></span>
+            </li>
+          ))}
+          {(profile.certificates ?? []).map((c) => (
+            <li key={c.id} className="rounded-sm bg-canvas px-2 py-1.5">
+              <span className="font-medium text-ink">자격 · {c.name}</span>
+              <span className="mt-1 block"><AttachedFilesView purpose="interpreter_certificate" userId={applicant.linkedUserId} fileIds={c.fileIds} /></span>
             </li>
           ))}
         </ul>

@@ -43,7 +43,7 @@ export interface IndustrySelection {
   version: string
   /** 활성 세부분야(level 3) 코드. 직접 입력일 때 null */
   primaryCode: string | null
-  /** 최대 3개, 중복 없음 */
+  /** 중복 없음. 의뢰는 최대 3개, 통역사 프로필의 전문 산업은 개수 제한 없음 */
   secondaryCodes: string[]
   /** primaryCode=null 일 때 필수 */
   otherText?: string | null
@@ -140,9 +140,31 @@ export interface Residence {
   languages: string[]
 }
 
+/** 통역사 학위 — 본인이 직접 작성, 학위증은 managed-files(interpreter_academic_certificate) id 로 연결 */
+export interface Degree {
+  id: string
+  degree: string
+  major: string
+  school?: string
+  fileIds: string[]
+}
+
+/** 통역사 보유 자격 — 자격증은 managed-files(interpreter_certificate) id 로 연결 */
+export interface Certificate {
+  id: string
+  name: string
+  fileIds: string[]
+}
+
+/** 경력 구분 — 프로젝트 / 통역 경력 (없으면 프로젝트로 본다) */
+export type ProjectKind = 'PROJECT' | 'INTERPRETATION'
+
 /** 통역사 프로젝트 경력 (openapi Project + 관리자 검증 상태) */
 export interface Project {
   id: string
+  kind?: ProjectKind
+  /** 증빙 자료 — managed-files(interpreter_career_evidence) id */
+  fileIds?: string[]
   title: string
   organizer: string
   from: string
@@ -175,7 +197,11 @@ export interface InterpreterProfile {
   homeCity: string
   domesticRegions: string[]
   overseasCountries: string[]
+  /** 매칭용 자격명 목록 — certificates 의 이름에서 만든다 */
   credentials: string[]
+  certificates?: Certificate[]
+  degrees?: Degree[]
+  /** (구버전) 단일 학위·전공 — degrees 로 옮겨 읽는다 */
   degree?: string
   major?: string
   /** 전공과 직접 관련된 대분류 코드 — 운영자 산업–전공 연관표가 생기기 전까지의 임시 입력 */

@@ -9,6 +9,7 @@ import type { CrewLinkStatus } from '@/lib/api/crew-link'
 import { crewSignIn } from '@/lib/crew/firebase-auth'
 import { AccountLinkTerms, ConsentCheck, ScheduleSyncTerms } from '@/components/crew/CrewConsent'
 import { Badge, Field, Notice, Page, PageHeader, Section, Spinner, btnGhost, btnPrimary, btnSecondary, errorMessage, inputCls } from '@/components/omni/ui'
+import PasswordInput from '@/components/ui/PasswordInput'
 
 type Msg = { tone: 'success' | 'danger'; text: string } | null
 
@@ -43,7 +44,7 @@ function LinkForm({ onDone, syncAvailable }: { onDone: (s: CrewLinkStatus) => vo
           <input className={inputCls} type="email" autoComplete="username" required value={cred.email} onChange={(e) => setCred((p) => ({ ...p, email: e.target.value }))} />
         </Field>
         <Field label="크루 비밀번호" required hint="비밀번호는 크루에서만 확인하며 옴니에 저장되지 않습니다.">
-          <input className={inputCls} type="password" autoComplete="current-password" required value={cred.password} onChange={(e) => setCred((p) => ({ ...p, password: e.target.value }))} />
+          <PasswordInput className={inputCls} autoComplete="current-password" required value={cred.password} onChange={(e) => setCred((p) => ({ ...p, password: e.target.value }))} />
         </Field>
         <div className="space-y-2">
           <ConsentCheck checked={agreeLink} onChange={setAgreeLink} required label="크루 계정 연결">

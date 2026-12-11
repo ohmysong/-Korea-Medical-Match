@@ -24,6 +24,7 @@ import { OFFER_STATUS_LABELS } from '@/lib/omni/offer'
 import { readOmniRequest } from '@/lib/omni/request-adapter'
 import { formatSession } from '@/lib/omni/time'
 import type { RequestInput } from '@/lib/omni/types'
+import { IntroMediaView } from '@/components/omni/IntroMediaUpload'
 
 function Dl({ rows }: { rows: [string, React.ReactNode][] }) {
   return (
@@ -119,6 +120,7 @@ function CandidateCard({ row, requestId, seatsFull, onChanged }: { row: Candidat
           </div>
           <p className="mt-1 text-[16px] font-semibold text-ink">{row.displayName}</p>
           {row.introduction && <p className="mt-0.5 line-clamp-2 text-[13px] text-muted">{row.introduction}</p>}
+          <div className="mt-2"><IntroMediaView userId={row.interpreterId} /></div>
         </div>
         <div className="text-right">
           {workKrw !== null && charge !== null ? (

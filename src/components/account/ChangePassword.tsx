@@ -6,6 +6,7 @@ import { useState } from 'react'
 import useSWR from 'swr'
 import * as authApi from '@/lib/api/auth'
 import { Field, Notice, Page, PageHeader, Section, Spinner, btnPrimary, errorMessage, inputCls } from '@/components/omni/ui'
+import PasswordInput from '@/components/ui/PasswordInput'
 
 type Msg = { tone: 'success' | 'danger'; text: string } | null
 
@@ -48,14 +49,14 @@ export default function ChangePassword() {
           <form onSubmit={submit} className="max-w-md space-y-4">
             {hasPassword && (
               <Field label="현재 비밀번호" required>
-                <input className={inputCls} type="password" autoComplete="current-password" value={form.current} onChange={set('current')} />
+                <PasswordInput className={inputCls} autoComplete="current-password" value={form.current} onChange={set('current')} />
               </Field>
             )}
             <Field label="새 비밀번호" required hint="12자 이상">
-              <input className={inputCls} type="password" autoComplete="new-password" value={form.next} onChange={set('next')} />
+              <PasswordInput className={inputCls} autoComplete="new-password" value={form.next} onChange={set('next')} />
             </Field>
             <Field label="새 비밀번호 확인" required>
-              <input className={inputCls} type="password" autoComplete="new-password" value={form.confirm} onChange={set('confirm')} />
+              <PasswordInput className={inputCls} autoComplete="new-password" value={form.confirm} onChange={set('confirm')} />
             </Field>
             {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
             <button type="submit" disabled={busy} className={btnPrimary}>{busy ? '저장 중...' : '저장'}</button>

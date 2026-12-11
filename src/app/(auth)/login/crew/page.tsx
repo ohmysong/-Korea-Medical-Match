@@ -12,6 +12,7 @@ import { crewLogin, crewStart } from '@/lib/api/crew-link'
 import { crewSignIn, CrewSignInError } from '@/lib/crew/firebase-auth'
 import AuthShell, { FieldError, FieldLabel, fieldCls } from '@/components/auth/AuthShell'
 import { AccountLinkTerms, ConsentCheck, ScheduleSyncTerms } from '@/components/crew/CrewConsent'
+import PasswordInput from '@/components/ui/PasswordInput'
 
 type Step = 'signin' | 'choose' | 'start'
 
@@ -185,12 +186,12 @@ export default function CrewLoginPage() {
           </div>
           <div>
             <FieldLabel htmlFor="cs-pw" required>옴니 비밀번호</FieldLabel>
-            <input id="cs-pw" type="password" autoComplete="new-password" value={form.password} onChange={(e) => set('password', e.target.value)} placeholder="12자 이상" className={fieldCls(!!errors.password)} />
+            <PasswordInput id="cs-pw" autoComplete="new-password" value={form.password} onChange={(e) => set('password', e.target.value)} placeholder="12자 이상" className={fieldCls(!!errors.password)} />
             <FieldError id="cs-pw-err">{errors.password}</FieldError>
           </div>
           <div>
             <FieldLabel htmlFor="cs-pw2" required>비밀번호 확인</FieldLabel>
-            <input id="cs-pw2" type="password" autoComplete="new-password" value={form.passwordConfirm} onChange={(e) => set('passwordConfirm', e.target.value)} className={fieldCls(!!errors.passwordConfirm)} />
+            <PasswordInput id="cs-pw2" autoComplete="new-password" value={form.passwordConfirm} onChange={(e) => set('passwordConfirm', e.target.value)} className={fieldCls(!!errors.passwordConfirm)} />
             <FieldError id="cs-pw2-err">{errors.passwordConfirm}</FieldError>
           </div>
           <p className="text-[12px] leading-relaxed text-muted">옴니 비밀번호를 정해 두면 크루 계정 없이도 옴니에 로그인할 수 있습니다.</p>
@@ -239,7 +240,7 @@ export default function CrewLoginPage() {
         </div>
         <div>
           <FieldLabel htmlFor="crew-password">크루 비밀번호</FieldLabel>
-          <input id="crew-password" required type="password" autoComplete="current-password" value={cred.password} onChange={(e) => setCred((p) => ({ ...p, password: e.target.value }))} placeholder="••••••••" className={fieldCls()} />
+          <PasswordInput id="crew-password" required autoComplete="current-password" value={cred.password} onChange={(e) => setCred((p) => ({ ...p, password: e.target.value }))} placeholder="••••••••" className={fieldCls()} />
         </div>
         <p className="text-[12px] leading-relaxed text-muted">비밀번호는 크루(makcrew)에서만 확인하며 옴니에 저장되지 않습니다.</p>
         <button type="submit" disabled={loading} className={primaryBtn}>

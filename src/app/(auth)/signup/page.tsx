@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { ApiError } from '@/lib/api/client'
 import { clientSignup, interpreterSignup } from '@/lib/api/auth'
 import AuthShell, { FieldError, FieldLabel, fieldCls } from '@/components/auth/AuthShell'
+import PasswordInput from '@/components/ui/PasswordInput'
 
 type Role = 'client' | 'interpreter'
 
@@ -284,9 +285,8 @@ export default function SignupPage() {
           <div className="grid gap-5 sm:grid-cols-2 sm:gap-3">
             <div>
               <FieldLabel htmlFor="su-pw" required>비밀번호</FieldLabel>
-              <input
+              <PasswordInput
                 id="su-pw"
-                type="password"
                 autoComplete="new-password"
                 value={form.password}
                 onChange={(e) => set('password', e.target.value)}
@@ -298,9 +298,8 @@ export default function SignupPage() {
             </div>
             <div>
               <FieldLabel htmlFor="su-pw2" required>비밀번호 확인</FieldLabel>
-              <input
+              <PasswordInput
                 id="su-pw2"
-                type="password"
                 autoComplete="new-password"
                 value={form.passwordConfirm}
                 onChange={(e) => set('passwordConfirm', e.target.value)}

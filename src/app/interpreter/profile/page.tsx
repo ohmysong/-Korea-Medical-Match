@@ -3,6 +3,8 @@
 // 통역사 프로필·요금표 (명세 §3 통역사 프로필·가용일·가격표)
 import { useState } from 'react'
 import IndustryPicker from '@/components/omni/IndustryPicker'
+import IntroMediaUpload from '@/components/omni/IntroMediaUpload'
+import { useAuth } from '@/lib/auth-context'
 import {
   Badge, ChipGroup, Field, Notice, Page, PageHeader, Section, Spinner, btnGhost, btnPrimary, errorMessage, inputCls, selectCls, textareaCls,
 } from '@/components/omni/ui'
@@ -122,6 +124,7 @@ function ProfileForm({ initial, onSave, verificationOf }: {
   onSave: (p: InterpreterProfile) => Promise<unknown>
   verificationOf: (e: Employment) => string | undefined
 }) {
+  const userId = useAuth().user?.sub
   const [p, setP] = useState<InterpreterProfile>(initial)
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null)
@@ -155,9 +158,10 @@ function ProfileForm({ initial, onSave, verificationOf }: {
       <Section title="기본 정보">
         <div className="grid gap-4">
           <Field label="표시 이름"><input className={inputCls} value={p.displayName ?? ''} onChange={(e) => set({ displayName: e.target.value })} /></Field>
-          <Field label="자기소개" hint="양언어 음성·영상 소개 파일 업로드는 파일 API 연동 후 추가됩니다.">
+          <Field label="자기소개">
             <textarea rows={3} className={textareaCls} value={p.introduction ?? ''} onChange={(e) => set({ introduction: e.target.value })} />
           </Field>
+          {userId && <IntroMediaUpload userId={userId} />}
         </div>
       </Section>
 

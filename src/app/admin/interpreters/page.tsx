@@ -5,6 +5,7 @@ import useSWR from 'swr'
 import * as applicantsApi from '@/lib/api/applicants'
 import { ApiError } from '@/lib/api/client'
 import type { Applicant, ApplicantInput, ApplicantStatus } from '@/lib/api/types'
+import { IntroMediaView } from '@/components/omni/IntroMediaUpload'
 
 const STATUS_LABELS: Record<ApplicantStatus, string> = {
   new: '신규',
@@ -258,6 +259,15 @@ function DetailModal({
                 <p className="text-gray-900 mt-0.5 break-words">{value}</p>
               </div>
             ))}
+          </div>
+
+          <div className="rounded-lg border border-gray-200 p-3">
+            <p className="mb-1.5 text-xs text-gray-500">자기소개 음성·영상</p>
+            {applicant.linkedUserId ? (
+              <IntroMediaView userId={applicant.linkedUserId} emptyText="올린 파일이 없습니다." />
+            ) : (
+              <p className="text-xs text-gray-400">로그인 계정이 없어 올린 파일이 없습니다.</p>
+            )}
           </div>
 
           <div className="rounded-lg border border-gray-200 p-3">

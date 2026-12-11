@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { ApiError } from '@/lib/api/client'
 import { confirmPasswordReset } from '@/lib/api/auth'
 import AuthShell, { FieldError, FieldLabel, fieldCls } from '@/components/auth/AuthShell'
+import PasswordInput from '@/components/ui/PasswordInput'
 
 const noopSubscribe = () => () => {}
 
@@ -66,12 +67,12 @@ export default function ResetPasswordPage() {
         <form onSubmit={submit} className="space-y-5">
           <div>
             <FieldLabel htmlFor="np-pw" required>새 비밀번호</FieldLabel>
-            <input id="np-pw" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="12자 이상" aria-invalid={!!errors.password} className={fieldCls(!!errors.password)} />
+            <PasswordInput id="np-pw" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="12자 이상" aria-invalid={!!errors.password} className={fieldCls(!!errors.password)} />
             <FieldError id="np-pw-err">{errors.password}</FieldError>
           </div>
           <div>
             <FieldLabel htmlFor="np-pw2" required>새 비밀번호 확인</FieldLabel>
-            <input id="np-pw2" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} aria-invalid={!!errors.confirm} className={fieldCls(!!errors.confirm)} />
+            <PasswordInput id="np-pw2" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} aria-invalid={!!errors.confirm} className={fieldCls(!!errors.confirm)} />
             <FieldError id="np-pw2-err">{errors.confirm}</FieldError>
           </div>
           {error && <p role="alert" className="rounded-md border border-danger/25 bg-danger-soft px-3.5 py-3 text-[13px] text-danger">{error}</p>}

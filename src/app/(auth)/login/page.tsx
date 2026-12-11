@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/auth-context'
 import { ApiError } from '@/lib/api/client'
 import type { UserRole } from '@/lib/api/types'
 import AuthShell, { FieldLabel, fieldCls } from '@/components/auth/AuthShell'
+import PasswordInput from '@/components/ui/PasswordInput'
 
 const ROLE_REDIRECT: Record<UserRole, string> = {
   admin: '/admin',
@@ -103,10 +104,9 @@ export default function LoginPage() {
 
         <div>
           <FieldLabel htmlFor="login-password">비밀번호</FieldLabel>
-          <input
+          <PasswordInput
             id="login-password"
             required
-            type="password"
             autoComplete="current-password"
             value={form.password}
             onChange={(e) => set('password', e.target.value)}

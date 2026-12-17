@@ -8,6 +8,7 @@ import * as requestsApi from '@/lib/api/requests'
 import * as companyApi from '@/lib/api/company'
 import { useAuth } from '@/lib/auth-context'
 import IndustryPicker from '@/components/omni/IndustryPicker'
+import CredentialSelect from '@/components/omni/CredentialSelect'
 import {
   ChipGroup, Field, Notice, Page, PageHeader, Section, Spinner, btnGhost, btnPrimary, btnSecondary, errorMessage,
   inputCls, selectCls, textareaCls,
@@ -18,6 +19,7 @@ import {
   PLACE_TYPE_LABELS, PURPOSE_LABELS, REQUIRED_INDUSTRY_LABELS, ROLE_LABELS, SCHEDULE_LABELS, WORKPLACE_LABELS, formatKrw,
 } from '@/lib/omni/labels'
 import { maxWorkForCharge } from '@/lib/omni/pricing'
+import { CREDENTIAL_OPTIONS } from '@/lib/omni/credentials'
 import { newRequestId, toCreateRequestDto } from '@/lib/omni/request-adapter'
 import { TIMEZONES, zonedIso } from '@/lib/omni/time'
 import {
@@ -73,7 +75,9 @@ export default function NewRequestPage() {
   const [tasks, setTasks] = useState<Task[]>([])
   const [brief, setBrief] = useState('')
   const [localResidence, setLocalResidence] = useState<'NONE' | 'PREFERRED' | 'REQUIRED'>('NONE')
-  const [credentials, setCredentials] = useState('')
+  const [credentials, setCredentials] = useState<string[]>([])
+  const [credentialDraft, setCredentialDraft] = useState('')
+  const [credentialPickerKey, setCredentialPickerKey] = useState(0)
   const [contactName, setContactName] = useState('')
   const [contactPhone, setContactPhone] = useState('')
 
@@ -155,7 +159,7 @@ export default function NewRequestPage() {
       tasks: tasks.filter((t) => t.name.trim()),
       brief: brief.trim(),
       localResidence,
-      neededCredentials: credentials.split(',').map((c) => c.trim()).filter(Boolean),
+      neededCredentials: credentials,
     }
     return { input, problems: [] }
   }
@@ -404,8 +408,52 @@ export default function NewRequestPage() {
                     <option value="REQUIRED">현지 체류 통역사 모집</option>
                   </select>
                 </Field>
-                <Field label="필요 자격" hint="쉼표로 구분 (예: 보안 서약, 통역사 자격증)">
-                  <input className={inputCls} value={credentials} onChange={(e) => setCredentials(e.target.value)} />
+                <Field label="필요 자격" hint="꼭 있어야 하는 자격만 고르세요. 고른 자격을 모두 가진 통역사만 추천됩니다.">
+                  <div className="space-y-2">
+                    {credentials.length > 0 && (
+                      <ul className="flex flex-wrap gap-1.5">
+                        {credentials.map((c) => (
+                          <li key={c} className="flex items-center gap-1 rounded-full border border-line bg-canvas px-2.5 py-1 text-[12px] text-ink">
+                            {c}
+                            <button type="button" aria-label={`${c} 빼기`} className="text-muted hover:text-danger" onClick={() => setCredentials(credentials.filter((x) => x !== c))}>×</button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+                      <div className="flex-1">
+                        <CredentialSelect
+                          key={credentialPickerKey}
+                          value={credentialDraft}
+                          exclude={credentials}
+                          placeholder="자격 추가…"
+                          ariaLabel="필요 자격"
+                          onChange={(name) => {
+                            const listed = name && !credentials.includes(name) && CREDENTIAL_OPTIONS.includes(name)
+                            if (listed) {
+                              setCredentials([...credentials, name])
+                              setCredentialDraft('')
+                              setCredentialPickerKey((k) => k + 1)
+                            } else setCredentialDraft(name)
+                          }}
+                        />
+                      </div>
+                      {credentialDraft.trim() && (
+                        <button
+                          type="button"
+                          className={btnGhost}
+                          onClick={() => {
+                            const name = credentialDraft.trim()
+                            if (!credentials.includes(name)) setCredentials([...credentials, name])
+                            setCredentialDraft('')
+                            setCredentialPickerKey((k) => k + 1)
+                          }}
+                        >
+                          추가
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </Field>
                 <Field label="현장 담당자"><input className={inputCls} value={contactName} onChange={(e) => setContactName(e.target.value)} placeholder={company?.contactName ?? ''} /></Field>
                 <Field label="담당자 연락처"><input className={inputCls} value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} placeholder={company?.contactPhone ?? ''} /></Field>

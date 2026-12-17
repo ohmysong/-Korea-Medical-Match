@@ -6,6 +6,63 @@ import * as applicantsApi from '@/lib/api/applicants'
 import { ApiError } from '@/lib/api/client'
 import type { Applicant, ApplicantInput, ApplicantStatus } from '@/lib/api/types'
 import { IntroMediaView } from '@/components/omni/IntroMediaUpload'
+import { AttachedFilesView } from '@/components/omni/AttachedFiles'
+import { applicationOf } from '@/lib/omni/application'
+import { readProfile } from '@/lib/omni/candidate'
+import { pairLabel } from '@/lib/omni/labels'
+
+/** 지원서 접수 배지 — 통역사가 프로필에서 '지원서 제출'을 누르면 접수일이 생긴다 */
+function ApplicationBadge({ applicant }: { applicant: Applicant }) {
+  const { submittedAt } = applicationOf(applicant.payload)
+  if (!submittedAt) return <span className="text-xs text-gray-300">미제출</span>
+  return <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-violet-50 text-violet-700 border border-violet-200 whitespace-nowrap">접수 {formatDate(submittedAt)}</span>
+}
+
+/** 지원서 내용 — 언어쌍·보유 자격·학위와 첨부한 증빙 */
+function ApplicationView({ applicant }: { applicant: Applicant }) {
+  const { submittedAt } = applicationOf(applicant.payload)
+  const omni = (applicant.payload as Record<string, unknown> | null | undefined)?.omni
+  if (!omni) return <p className="text-xs text-gray-400">작성한 지원서(프로필)가 없습니다.</p>
+  const p = readProfile(omni)
+  const certs = p.certificates ?? []
+  const degrees = p.degrees ?? []
+  const userId = applicant.linkedUserId
+  return (
+    <div className="space-y-2 text-xs">
+      <p className="text-gray-700">{submittedAt ? `접수일 ${formatDate(submittedAt)}` : '아직 제출하지 않았습니다 (작성 중)'}</p>
+      {p.displayName && <p className="text-gray-700">닉네임 {p.displayName}</p>}
+      {p.introduction && <p className="whitespace-pre-wrap text-gray-600">{p.introduction}</p>}
+      <p className="text-gray-700">언어쌍 {p.languagePairs.length ? p.languagePairs.map(pairLabel).join(', ') : '-'}</p>
+      <div>
+        <p className="text-gray-500">보유 자격</p>
+        {certs.length === 0 ? <p className="text-gray-400">없음</p> : (
+          <ul className="mt-1 space-y-1">
+            {certs.map((c) => (
+              <li key={c.id}>
+                <span className="text-gray-900">{c.name || '(이름 없음)'}</span>
+                <span className="mt-0.5 block"><AttachedFilesView purpose="interpreter_certificate" userId={userId} fileIds={c.fileIds} /></span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div>
+        <p className="text-gray-500">학위</p>
+        {degrees.length === 0 ? <p className="text-gray-400">없음</p> : (
+          <ul className="mt-1 space-y-1">
+            {degrees.map((d) => (
+              <li key={d.id}>
+                <span className="text-gray-900">{[d.school, d.degree, d.major].filter(Boolean).join(' · ') || '(내용 없음)'}</span>
+                <span className="mt-0.5 block"><AttachedFilesView purpose="interpreter_academic_certificate" userId={userId} fileIds={d.fileIds} /></span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {p.projects.length > 0 && <p className="text-gray-500">통역·프로젝트 경력 {p.projects.length}건 — 검증은 ‘매칭 운영’ 화면에서</p>}
+    </div>
+  )
+}
 
 const STATUS_LABELS: Record<ApplicantStatus, string> = {
   new: '신규',
@@ -262,6 +319,11 @@ function DetailModal({
           </div>
 
           <div className="rounded-lg border border-gray-200 p-3">
+            <p className="mb-1.5 text-xs text-gray-500">지원서 · 자격증 첨부</p>
+            <ApplicationView applicant={applicant} />
+          </div>
+
+          <div className="rounded-lg border border-gray-200 p-3">
             <p className="mb-1.5 text-xs text-gray-500">자기소개 음성·영상</p>
             {applicant.linkedUserId ? (
               <IntroMediaView userId={applicant.linkedUserId} emptyText="올린 파일이 없습니다." />
@@ -436,7 +498,7 @@ export default function InterpretersPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-200">
-                {['이름', '국가', '언어 능력', '연락처', '상태', '차단', '등록일', ''].map((h) => (
+                {['이름', '국가', '연락처', '지원서', '상태', '차단', '등록일', ''].map((h) => (
                   <th key={h} className="text-left py-3 px-4 text-xs font-semibold text-gray-500 whitespace-nowrap">{h}</th>
                 ))}
               </tr>
@@ -454,8 +516,8 @@ export default function InterpretersPage() {
                       {a.nameKr && a.nameEn && <span className="text-xs text-gray-400 font-normal ml-1.5">{a.nameEn}</span>}
                     </td>
                     <td className="py-3 px-4 text-xs text-gray-600">{a.country ?? '-'}</td>
-                    <td className="py-3 px-4 text-xs text-gray-600">{a.proficiency ?? '-'}</td>
                     <td className="py-3 px-4 text-xs text-gray-500 whitespace-nowrap">{a.phone ?? '-'}</td>
+                    <td className="py-3 px-4"><ApplicationBadge applicant={a} /></td>
                     <td className="py-3 px-4"><StatusBadge status={a.status} /></td>
                     <td className="py-3 px-4">
                       {a.blocked ? <span className="text-xs bg-red-50 text-red-600 border border-red-200 px-2 py-0.5 rounded-full">차단됨</span> : <span className="text-xs text-gray-300">-</span>}

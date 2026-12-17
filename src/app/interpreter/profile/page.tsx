@@ -5,6 +5,7 @@ import { useState } from 'react'
 import IndustryPicker from '@/components/omni/IndustryPicker'
 import IntroMediaUpload from '@/components/omni/IntroMediaUpload'
 import AttachedFiles from '@/components/omni/AttachedFiles'
+import CredentialSelect from '@/components/omni/CredentialSelect'
 import { deleteFile } from '@/lib/api/files'
 import { useAuth } from '@/lib/auth-context'
 import {
@@ -15,6 +16,7 @@ import {
   COUNTRIES, LANGUAGES, MODE_LABELS, countryLabel, PLACE_TYPE_LABELS, PURPOSE_LABELS, ROLE_LABELS, VERIFICATION_LABELS, WORKPLACE_LABELS, formatKrw, pairLabel,
 } from '@/lib/omni/labels'
 import { useInterpreterProfile } from '@/lib/omni/use-interpreter-profile'
+import { applicationProblems } from '@/lib/omni/application'
 import {
   MODES, PLACE_TYPES, PURPOSES, ROLES,
   type Certificate, type Degree, type Employment, type InterpreterProfile, type Mode, type Pair, type PlaceType, type Purpose, type Rate, type Residence, type Role, type Workplace,
@@ -120,10 +122,12 @@ function RateEditor({ rates, pairs, onChange }: { rates: Rate[]; pairs: Pair[]; 
   )
 }
 
-function ProfileForm({ initial, onSave, verificationOf }: {
+function ProfileForm({ initial, onSave, verificationOf, submittedAt }: {
   initial: InterpreterProfile
-  onSave: (p: InterpreterProfile) => Promise<unknown>
+  onSave: (p: InterpreterProfile, opts?: { submit?: boolean }) => Promise<unknown>
   verificationOf: (e: Employment) => string | undefined
+  /** 지원서 접수 시각 — 없으면 아직 제출 전 */
+  submittedAt?: string
 }) {
   const userId = useAuth().user?.sub
   const [p, setP] = useState<InterpreterProfile>(initial)
@@ -137,16 +141,17 @@ function ProfileForm({ initial, onSave, verificationOf }: {
   /** 항목을 지우면 첨부한 증빙 파일도 저장소에서 지운다 (실패해도 항목 삭제는 진행) */
   const dropFiles = (ids: string[] | undefined) => { for (const id of ids ?? []) deleteFile(id).catch(() => {}) }
 
-  async function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent, apply = false) {
     e.preventDefault()
     const problems: string[] = []
     if (!p.languagePairs.length || p.languagePairs.some((x) => x.from === x.to)) problems.push('언어쌍을 확인해 주세요.')
     if (!p.roles.length) problems.push('역할을 하나 이상 선택해 주세요.')
-    if (certificates.some((c) => !c.name.trim())) problems.push('자격명을 입력해 주세요.')
+    if (certificates.some((c) => !c.name.trim())) problems.push('자격을 골라 주세요.')
     if (degrees.some((d) => !d.degree.trim() && !d.major.trim())) problems.push('학위 또는 전공을 입력해 주세요.')
     if (p.rates.some((r) => r.allowed && !(r.priceKrw && r.priceKrw > 0))) problems.push('가능 단가의 금액을 입력해 주세요.')
+    if (apply) problems.push(...applicationProblems(p))
     if (problems.length) {
-      setMsg({ tone: 'danger', text: problems.join(' ') })
+      setMsg({ tone: 'danger', text: (apply ? '지원서를 제출하려면: ' : '') + problems.join(' ') })
       return
     }
     setSaving(true)
@@ -161,8 +166,15 @@ function ProfileForm({ initial, onSave, verificationOf }: {
         degrees: cleanDegrees,
         degree: undefined,
         major: undefined,
+      }, { submit: apply })
+      setMsg({
+        tone: 'success',
+        text: apply
+          ? '지원서를 접수했습니다. 운영자가 자격증·경력을 확인한 뒤 승인하면 매칭 제안을 받을 수 있습니다.'
+          : submittedAt
+            ? '저장했습니다. 수정한 경력 항목은 운영자 검토 후 추천에 반영됩니다.'
+            : '임시 저장했습니다. 다 채운 뒤 ‘지원서 제출’을 눌러 주세요.',
       })
-      setMsg({ tone: 'success', text: '저장했습니다. 수정한 경력 항목은 운영자 검토 후 추천에 반영됩니다.' })
     } catch (err) {
       setMsg({ tone: 'danger', text: errorMessage(err, '저장하지 못했습니다.') })
     } finally {
@@ -174,7 +186,7 @@ function ProfileForm({ initial, onSave, verificationOf }: {
     <form onSubmit={submit} className="space-y-5">
       <Section title="기본 정보">
         <div className="grid gap-4">
-          <Field label="표시 이름"><input className={inputCls} value={p.displayName ?? ''} onChange={(e) => set({ displayName: e.target.value })} /></Field>
+          <Field label="닉네임"><input className={inputCls} value={p.displayName ?? ''} onChange={(e) => set({ displayName: e.target.value })} /></Field>
           <Field label="자기소개">
             <textarea rows={3} className={textareaCls} value={p.introduction ?? ''} onChange={(e) => set({ introduction: e.target.value })} />
           </Field>
@@ -208,14 +220,14 @@ function ProfileForm({ initial, onSave, verificationOf }: {
         </div>
       </Section>
 
-      <Section title="보유 자격" desc="자격명은 의뢰의 ‘필요 자격’과 같은 이름이어야 조건에 맞습니다. 자격증을 첨부해 주세요.">
+      <Section title="보유 자격" desc="목록에서 자격을 고르고 자격증을 첨부해 주세요. 목록에 없으면 ‘기타’를 골라 직접 적으세요. 의뢰의 ‘필요 자격’과 같은 자격이어야 조건에 맞습니다.">
         <div className="space-y-3">
           {certificates.length === 0 && <p className="text-[13px] text-muted">등록된 자격이 없습니다.</p>}
           {certificates.map((c) => (
             <div key={c.id} className="rounded-md border border-line p-3">
               <div className="flex items-end gap-2">
                 <div className="flex-1">
-                  <Field label="자격명" required><input className={inputCls} value={c.name} onChange={(e) => setCert(c.id, { name: e.target.value })} placeholder="통역번역사 1급" /></Field>
+                  <Field label="자격명" required><CredentialSelect value={c.name} onChange={(name) => setCert(c.id, { name })} exclude={certificates.filter((x) => x.id !== c.id).map((x) => x.name)} ariaLabel="자격명" /></Field>
                 </div>
                 <button type="button" className={btnGhost} onClick={() => { dropFiles(c.fileIds); set({ certificates: certificates.filter((x) => x.id !== c.id) }) }}>삭제</button>
               </div>
@@ -339,7 +351,14 @@ function ProfileForm({ initial, onSave, verificationOf }: {
         {msg && <div className="mb-2"><Notice tone={msg.tone}>{msg.text}</Notice></div>}
         <div className="flex items-center justify-between gap-3">
           <p className="text-[12px] text-subtle">세무 유형: {initial.taxProfile === 'KR_FREELANCE_33' ? '국내 거주 프리랜서 (3.3%)' : initial.taxProfile === 'NONE_CONFIRMED' ? '원천징수 비대상 확인' : '운영자 확인 전'}</p>
-          <button type="submit" className={btnPrimary} disabled={saving}>{saving && <Spinner />}프로필 저장</button>
+          {submittedAt ? (
+            <button type="submit" className={btnPrimary} disabled={saving}>{saving && <Spinner />}프로필 저장</button>
+          ) : (
+            <div className="flex gap-2">
+              <button type="submit" className={btnGhost} disabled={saving}>임시 저장</button>
+              <button type="button" className={btnPrimary} disabled={saving} onClick={(e) => void submit(e, true)}>{saving && <Spinner />}지원서 제출</button>
+            </div>
+          )}
         </div>
       </div>
     </form>
@@ -347,7 +366,8 @@ function ProfileForm({ initial, onSave, verificationOf }: {
 }
 
 export default function InterpreterProfilePage() {
-  const { profile, applicant, isLoading, error, save } = useInterpreterProfile()
+  const { profile, applicant, application, isLoading, error, save } = useInterpreterProfile()
+  const approved = ['approved', 'active', 'onboarding', 'level0'].includes(String(applicant?.status))
   return (
     <Page>
       <PageHeader title="프로필·요금표" desc="추천 점수는 검증된 경력으로 계산됩니다. 자기신고 분야는 검색과 프로필 표시에만 쓰입니다." />
@@ -355,11 +375,23 @@ export default function InterpreterProfilePage() {
         <p className="text-[14px] text-muted">불러오는 중…</p>
       ) : (
         <>
+          <div className="mb-4">
+            {approved ? null : application.submittedAt ? (
+              <Notice tone="success">
+                지원서 접수됨 · {new Date(application.submittedAt).toLocaleDateString('ko-KR')} — 운영자가 자격증·경력을 확인하고 있습니다. 승인되면 매칭 제안을 받을 수 있고, 그동안에도 프로필을 고칠 수 있습니다.
+              </Notice>
+            ) : (
+              <Notice tone="warning">
+                <b>지원서를 아직 제출하지 않았습니다.</b> 닉네임·자기소개·언어쌍을 채우고, 보유 자격(또는 학위)마다 자격증·증명서 파일을 첨부한 뒤 맨 아래 ‘지원서 제출’을 눌러 주세요. 운영자 심사는 제출 후 시작됩니다.
+              </Notice>
+            )}
+          </div>
           {error && <div className="mb-4"><Notice tone="warning">프로필을 불러오지 못했습니다 ({errorMessage(error, '')}). 새로 작성해 저장할 수 있습니다.</Notice></div>}
           <ProfileForm
             key={applicant?.id ?? 'new'}
             initial={profile}
             onSave={save}
+            submittedAt={application.submittedAt}
             verificationOf={(e) => profile.employment.find((x) => x.employer === e.employer && x.from === e.from)?.verification}
           />
         </>

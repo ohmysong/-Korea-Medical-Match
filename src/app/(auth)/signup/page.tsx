@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { useAuth } from '@/lib/auth-context'
 import { ApiError } from '@/lib/api/client'
 import { clientSignup, interpreterSignup } from '@/lib/api/auth'
 import AuthShell, { FieldError, FieldLabel, fieldCls } from '@/components/auth/AuthShell'
@@ -11,10 +13,12 @@ type Role = 'client' | 'interpreter'
 
 const ROLES: { id: Role; label: string; desc: string }[] = [
   { id: 'client', label: '의뢰사 (기업·기관)', desc: '통역 의뢰 등록 · 추천 통역사 선택 · 결제' },
-  { id: 'interpreter', label: '통역사', desc: '프로필·요금표 등록 · 매칭 제안 수락 · 플랫폼 수수료 0원' },
+  { id: 'interpreter', label: '통역사', desc: '가입 후 지원서(자격증 첨부) 제출 · 승인 후 매칭 제안 수락 · 플랫폼 수수료 0원' },
 ]
 
 export default function SignupPage() {
+  const router = useRouter()
+  const { login } = useAuth()
   const [step, setStep] = useState<1 | 2>(1)
   const [role, setRole] = useState<Role>('client')
   const [form, setForm] = useState({
@@ -90,14 +94,21 @@ export default function SignupPage() {
         password: form.password,
         agreePrivacy: form.agreePrivacy,
       })
-      setDone('통역사 가입이 완료되었습니다. 입력하신 이메일·비밀번호로 로그인해 프로필·요금표·경력을 등록해 주세요. 매칭 제안은 운영자 승인 후부터 받을 수 있습니다.')
     } catch (err) {
+      setLoading(false)
       setSubmitError(
         err instanceof ApiError && err.status === 409
           ? '이미 가입된 이메일입니다. 로그인하거나, 비밀번호가 기억나지 않으면 로그인 화면의 비밀번호 찾기를 이용해 주세요.'
           : err instanceof ApiError ? err.message : '가입하지 못했습니다.',
       )
-    } finally {
+      return
+    }
+    // 가입하면 바로 로그인해 지원서(프로필·자격증 첨부) 작성 화면으로 보낸다
+    try {
+      await login(form.email.trim(), form.password)
+      router.push('/interpreter/profile/')
+    } catch {
+      setDone('통역사 가입이 완료되었습니다. 입력하신 이메일·비밀번호로 로그인한 뒤 ‘프로필’에서 지원서를 작성하고 자격증을 첨부해 제출해 주세요. 매칭 제안은 운영자 승인 후부터 받을 수 있습니다.')
       setLoading(false)
     }
   }
@@ -352,7 +363,7 @@ export default function SignupPage() {
               className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-md bg-brand text-[15px] font-semibold text-white transition-colors duration-150 hover:bg-brand-hover active:bg-brand-press disabled:cursor-wait disabled:opacity-70"
             >
               {loading && <span aria-hidden className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />}
-              {loading ? '처리 중...' : role === 'interpreter' ? '가입하기' : '가입 신청'}
+              {loading ? '처리 중...' : role === 'interpreter' ? '가입하고 지원서 작성' : '가입 신청'}
             </button>
           </div>
         </form>

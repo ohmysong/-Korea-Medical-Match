@@ -7,6 +7,7 @@ import { ClientQuote, SellerSettlement } from '@/components/omni/QuoteBreakdown'
 import { catalog, industryChildren, searchIndustries } from '@/lib/omni/catalog'
 import { MODE_LABELS, PURPOSE_LABELS, ROLE_LABELS } from '@/lib/omni/labels'
 import { MODES, PURPOSES, ROLES } from '@/lib/omni/types'
+import { SHOW_PRICING } from '@/lib/omni/features'
 
 const STEPS = [
   ['의뢰 등록', '언어·역할·통역 방식·실제 업무·산업·날짜별 일정과 장소·예산을 입력합니다.'],
@@ -156,8 +157,8 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Pricing */}
-      <section id="pricing" className="mx-auto max-w-7xl scroll-mt-20 px-4 py-16 sm:px-6 lg:px-8">
+      {/* Pricing — SHOW_PRICING 으로 잠금 */}
+      {SHOW_PRICING && <section id="pricing" className="mx-auto max-w-7xl scroll-mt-20 px-4 py-16 sm:px-6 lg:px-8">
         <p className="text-[13px] font-semibold text-brand">요금 안내</p>
         <h2 className="mt-2 text-[28px] font-bold tracking-[-0.03em] text-ink">수수료는 의뢰사만, 통역사는 0원</h2>
         <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-muted">
@@ -174,7 +175,7 @@ export default function HomePage() {
           </div>
         </div>
         <p className="mt-4 text-[12px] text-subtle">연장·감액은 누적 금액 기준으로 다시 계산해 차액만 추가 결제하거나 취소합니다. 거래명세에는 통역사 보수와 옴니 수수료·부가세가 구분 표시됩니다.</p>
-      </section>
+      </section>}
 
       <footer className="border-t border-line bg-surface">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-8 text-[12px] text-subtle sm:px-6 lg:px-8">

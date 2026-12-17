@@ -17,7 +17,7 @@ const NAV_GROUPS: PortalNavGroup[] = [
   {
     label: '내 프로필',
     items: [
-      { href: '/interpreter/profile', label: '프로필·요금표' },
+      { href: '/interpreter/profile', label: '프로필·지원서' },
       { href: '/interpreter/projects', label: '통역·프로젝트 경력' },
       { href: '/interpreter/availability', label: '가능 일정' },
       { href: '/interpreter/crew-link', label: '크루 계정 연결' },

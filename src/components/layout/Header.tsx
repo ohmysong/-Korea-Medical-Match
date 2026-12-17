@@ -2,11 +2,12 @@
 
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
+import { SHOW_PRICING } from '@/lib/omni/features'
 
 const NAV_LINKS = [
   { href: '/#how', label: '이용 방법' },
   { href: '/#industries', label: '산업 분야' },
-  { href: '/#pricing', label: '요금 안내' },
+  ...(SHOW_PRICING ? [{ href: '/#pricing', label: '요금 안내' }] : []),
   { href: '/signup?role=interpreter', label: '통역사 등록' },
 ]
 

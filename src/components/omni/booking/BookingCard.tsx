@@ -2,6 +2,7 @@
 
 // 예약 카드 — 의뢰사·통역사 공용. 결제, 연락처, 채팅, 취소·환불 내역.
 import { useState } from 'react'
+import Link from 'next/link'
 import * as omniApi from '@/lib/api/omni'
 import type { Booking } from '@/lib/api/omni'
 import { ClientQuote, SellerSettlement } from '@/components/omni/QuoteBreakdown'
@@ -13,12 +14,17 @@ import { workDate } from '@/lib/omni/zoned-date'
 import ChatPanel from './ChatPanel'
 import ContactPanel from './ContactPanel'
 import CancelPanel from './CancelPanel'
+import ExtensionPanel from './ExtensionPanel'
+import FieldworkPanel from './FieldworkPanel'
+import FinishPanel from './FinishPanel'
+import MaterialsPanel from './MaterialsPanel'
 
 const TONE = { PENDING_PAYMENT: 'warning', PAYMENT_FAILED: 'neutral', CONFIRMED: 'success', CANCELLED: 'neutral', COMPLETED: 'brand' } as const
 
 export default function BookingCard({ booking, onChanged }: { booking: Booking; onChanged: () => void }) {
   const [cancelOpen, setCancelOpen] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
+  const [filesOpen, setFilesOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const isClient = booking.myRole === 'client'
@@ -78,6 +84,21 @@ export default function BookingCard({ booking, onChanged }: { booking: Booking; 
       )}
 
       {(booking.state === 'CONFIRMED' || booking.state === 'COMPLETED') && (
+        <div className="mt-4 space-y-3">
+          <FieldworkPanel booking={booking} onChanged={onChanged} />
+          <ExtensionPanel booking={booking} onChanged={onChanged} />
+          <FinishPanel booking={booking} onChanged={onChanged} />
+        </div>
+      )}
+
+      {isClient && booking.state === 'CANCELLED' && booking.cancellations.some((c) => c.cause === 'INTERPRETER') && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-brand-line bg-brand-soft px-4 py-3">
+          <p className="text-[13px] text-ink-2">통역사 사정으로 취소되었습니다. 같은 의뢰로 다른 통역사를 바로 고를 수 있습니다.</p>
+          <Link href={`/client/requests/view?id=${encodeURIComponent(booking.requestId)}`} className={btnPrimary}>대체 통역사 보기</Link>
+        </div>
+      )}
+
+      {(booking.state === 'CONFIRMED' || booking.state === 'COMPLETED') && (
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <ContactPanel booking={booking} counterpartLabel={counterpart} onChanged={onChanged} />
           {!isClient && (
@@ -114,6 +135,9 @@ export default function BookingCard({ booking, onChanged }: { booking: Booking; 
       {err && <div className="mt-3"><Notice tone="danger">{err}</Notice></div>}
 
       <div className="mt-4 flex flex-wrap gap-2">
+        {(booking.state === 'CONFIRMED' || booking.state === 'COMPLETED') && (
+          <button type="button" className={btnSecondary} onClick={() => setFilesOpen(!filesOpen)}>{filesOpen ? '자료 닫기' : '업무 자료'}</button>
+        )}
         <button type="button" className={btnSecondary} onClick={() => setChatOpen(!chatOpen)}>{chatOpen ? '채팅 닫기' : '채팅'}</button>
         {booking.state === 'CONFIRMED' && booking.remainingDates.length > 0 && !cancelOpen && (
           <button type="button" className={btnSecondary} onClick={() => setCancelOpen(true)}>
@@ -121,6 +145,7 @@ export default function BookingCard({ booking, onChanged }: { booking: Booking; 
           </button>
         )}
       </div>
+      {filesOpen && <div className="mt-3"><MaterialsPanel requestId={booking.requestId} /></div>}
       {chatOpen && <div className="mt-3"><ChatPanel offerId={booking.offerId} counterpartLabel={counterpart} /></div>}
       {cancelOpen && (
         <div className="mt-3">

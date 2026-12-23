@@ -42,6 +42,7 @@ function ClientShell({ children }: { children: React.ReactNode }) {
       code="Client"
       name="의뢰사 포털"
       navGroups={NAV_GROUPS}
+      notificationsHref="/client/notifications"
       context={
         <>
           <p className="truncate text-[13px] font-semibold text-ink">{company?.companyName || user?.displayName || '기업 정보 미등록'}</p>

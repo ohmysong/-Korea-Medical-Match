@@ -94,9 +94,9 @@ export default function AdminDashboard() {
               ['의뢰 등록 · 산업 사전 · 프로필 · 요금표', 'success', '연동'],
               ['추천 산식 (matching v1) · 오퍼 생성/수락/선택', 'success', '연동'],
               ['결제 견적 산식 (수수료 30% · 부가세 10% · 원천세 3.3%)', 'success', '화면 반영'],
-              ['서버 추천 API · 예약 점유 · 고정 견적', 'warning', '백엔드 대기'],
+              ['서버 추천 API · 예약 확정 · 취소 환불 계산', 'success', '연동'],
               ['카드 결제 (토스페이먼츠) · 지급대행 · 대사', 'warning', 'PG 계약 대기'],
-              ['현장 출근·연장 · 후기 · 분쟁 처리', 'neutral', '다음 단계'],
+              ['현장 출근·연장 · 완료 확인 · 후기 · 이의 처리', 'success', '연동'],
             ].map(([label, tone, state]) => (
               <li key={label} className="flex items-center justify-between gap-3">
                 <span className="text-ink-2">{label}</span>

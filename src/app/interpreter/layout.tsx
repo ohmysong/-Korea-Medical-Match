@@ -34,6 +34,7 @@ function InterpreterShell({ children }: { children: React.ReactNode }) {
       code="Interpreter"
       name="통역사 포털"
       navGroups={NAV_GROUPS}
+      notificationsHref="/interpreter/notifications"
       context={
         <>
           <p className="truncate text-[13px] font-semibold text-ink">{user?.displayName ?? '통역사'}</p>

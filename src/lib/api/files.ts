@@ -34,7 +34,7 @@ export function deleteFile(fileId: string) {
   return apiFetch<{ id: string; deleted: true }>(`/files/${encodeURIComponent(fileId)}`, { method: 'DELETE' })
 }
 
-function putToStorage(url: string, file: File, headers: Record<string, string>, onProgress?: (ratio: number) => void) {
+export function putToStorage(url: string, file: File, headers: Record<string, string>, onProgress?: (ratio: number) => void) {
   return new Promise<void>((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     xhr.open('PUT', url)

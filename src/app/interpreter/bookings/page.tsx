@@ -7,7 +7,7 @@ import BookingCard from '@/components/omni/booking/BookingCard'
 import { Empty, Notice, Page, PageHeader, errorMessage } from '@/components/omni/ui'
 
 export default function InterpreterBookingsPage() {
-  const { data = [], error, isLoading, mutate } = useSWR('omni/bookings', () => omniApi.listBookings())
+  const { data = [], error, isLoading, mutate } = useSWR('omni/bookings', () => omniApi.listBookings(), { refreshInterval: 30000 })
   return (
     <Page>
       <PageHeader

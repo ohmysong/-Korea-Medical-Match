@@ -1,7 +1,8 @@
 // 예약·연락처·취소 화면 표시 문구
-import type { BookingState, ContactShare, OfferSource } from '@/lib/api/omni'
+import type { BookingState, ContactShare, IssueKind, OfferSource } from '@/lib/api/omni'
 import type { CandidatePath } from './booking'
 import type { CancelCause, RefundState } from './cancellation'
+import type { AttendanceVerdict, CompletionBlock, ExtensionState, FieldKind } from './fieldwork'
 
 export const BOOKING_STATE_LABELS: Record<BookingState, string> = {
   PENDING_PAYMENT: '결제 대기',
@@ -44,6 +45,48 @@ export const SHARE_PURPOSE_LABELS: Record<ContactShare['purpose'], string> = {
   LODGING: '숙박 예약',
   VISA: '비자·초청장',
   OTHER: '기타 출장 준비',
+}
+
+export const FIELD_LABELS: Record<FieldKind | 'VERDICT', string> = {
+  RECONFIRMED: '일정 확인',
+  DEPARTED: '출발',
+  LATE: '지각 예상',
+  ARRIVED: '도착',
+  STARTED: '시작',
+  FINISHED: '종료',
+  VERDICT: '출근 판정',
+}
+
+export const VERDICT_LABELS: Record<AttendanceVerdict, string> = {
+  ON_TIME: '정시',
+  LATE: '지각',
+  NO_SHOW: '노쇼',
+  EXCUSED: '참작 (집계 제외)',
+}
+
+export const EXTENSION_STATE_LABELS: Record<ExtensionState, string> = {
+  REQUESTED: '응답 대기',
+  ACCEPTED: '결제 대기',
+  PAID: '연장 확정',
+  DECLINED: '거절됨',
+  WITHDRAWN: '철회됨',
+  EXPIRED: '기한 지남',
+}
+
+export const ISSUE_LABELS: Record<IssueKind, string> = {
+  TIME: '근무 시간',
+  COST: '비용',
+  QUALITY: '업무 내용',
+  ABSENCE: '불참·지각',
+  OTHER: '기타',
+}
+
+export const COMPLETION_BLOCK_LABELS: Record<CompletionBlock, string> = {
+  NOT_CONFIRMED: '',
+  WORK_REMAINING: '모든 근무가 끝나면 완료를 확인할 수 있습니다.',
+  OPEN_ISSUE: '이의를 처리하는 동안 완료가 보류됩니다.',
+  OPEN_EXTENSION: '연장 요청이 정리되면 완료를 확인할 수 있습니다.',
+  HOLD: '취소 건의 귀책을 확인하는 동안 완료가 보류됩니다.',
 }
 
 /** 'YYYY-MM-DD' → '12월 3일 (수)' */

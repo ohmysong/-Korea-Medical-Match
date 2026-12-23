@@ -157,6 +157,8 @@ export interface CandidateMeta {
   /** 세션 ID → 가용 상태. 모르면 UNKNOWN */
   availability?: Record<string, SlotState>
   exposure30d?: number
+  /** 후기·출근 수행평가 0~1 (fieldwork.reviewUnit). 자료가 없으면 null */
+  reviewUnit?: number | null
 }
 
 export interface CandidateBuild {
@@ -231,7 +233,7 @@ export function buildCandidate(profile: InterpreterProfile, req: RequestInput, m
     major,
     education: profile.education,
     languageRegionMonths: unionMonths(profile.residences.filter((r) => r.languages.some((l) => foreign.includes(l)))),
-    reviewUnit: null,
+    reviewUnit: meta.reviewUnit ?? null,
     exposure30d: meta.exposure30d ?? 0,
   }
   return { candidate, estimates, failed }

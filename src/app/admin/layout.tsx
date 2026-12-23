@@ -12,7 +12,10 @@ const NAV_GROUPS: PortalNavGroup[] = [
   },
   {
     label: '매칭',
-    items: [{ href: '/admin/matching', label: '의뢰 매칭', icon: '✦' }],
+    items: [
+      { href: '/admin/matching', label: '의뢰 매칭', icon: '✦' },
+      { href: '/admin/bookings', label: '예약·현장 운영', icon: '◷' },
+    ],
   },
   {
     label: '의뢰사',
@@ -42,6 +45,7 @@ function AdminShell({ children }: { children: React.ReactNode }) {
       code="Admin"
       name="운영자 포털"
       navGroups={NAV_GROUPS}
+      notificationsHref="/admin/notifications"
       user={{ name: user?.displayName ?? '관리자', sub: user?.email ?? '', initial: '관' }}
       onLogout={handleLogout}
     >

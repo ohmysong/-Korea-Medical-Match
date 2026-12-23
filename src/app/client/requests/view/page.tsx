@@ -137,6 +137,15 @@ function CandidateCard({ row, requestId, seatsFull, onChanged }: { row: Candidat
         </div>
       </div>
 
+      {row.reviews && (
+        <div className="mt-3 text-[13px]">
+          <p className="text-ink-2"><span className="tabular font-semibold text-ink">평가 {row.reviews.average.toFixed(1)}</span> / 5 · {row.reviews.count}건</p>
+          {row.reviews.recent.filter((r) => r.comment).slice(0, 2).map((r) => (
+            <p key={r.createdAt} className="mt-1 line-clamp-2 text-muted">“{r.comment}”</p>
+          ))}
+        </div>
+      )}
+
       {row.evidence.length > 0 && (
         <ul className="mt-3 flex flex-wrap gap-1.5">
           {row.evidence.slice(0, 3).map((e) => (
@@ -247,7 +256,7 @@ function PostingControl({ data, requestId, onChanged }: { data: CandidatesRespon
         공고를 올리면 일정·언어·예산이 맞는 통역사가 희망 통역료를 한 번 제시해 지원합니다. 게시·지원·마감은 무료이며, 공고 중에도 추천 후보에게 지정 의뢰할 수 있습니다.
       </p>
       {err && <div className="mt-2"><Notice tone="danger">{err}</Notice></div>}
-      {postingState !== 'CLOSED' && confirmedCount < headcount && (
+      {confirmedCount < headcount && (
         <button type="button" className={(open ? btnSecondary : btnPrimary) + ' mt-3 w-full'} disabled={busy || (!open && !budget)} onClick={() => void toggle()}>
           {busy && <Spinner />}{open ? '공고 마감' : '공고 올리기'}
         </button>

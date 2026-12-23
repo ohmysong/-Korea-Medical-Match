@@ -5,6 +5,7 @@ import type { CancellationResult, CancelCause, RefundState } from '@/lib/omni/ca
 import type { CandidatePath, CandidateSort } from '@/lib/omni/booking'
 import type { Budget, RequestInput, Session } from '@/lib/omni/types'
 import type { Quote } from '@/lib/omni/pricing'
+import type { AttendanceVerdict, CompletionBlock, ExtensionState, FieldKind, FieldStatus } from '@/lib/omni/fieldwork'
 
 export interface Terms {
   sessionIds: string[]
@@ -38,6 +39,7 @@ export interface CandidateRow {
   withinBudget: boolean | null
   offer: CandidateOffer | null
   booking: { id: string; state: BookingState } | null
+  reviews: { count: number; average: number; recent: { average: number; comment: string | null; createdAt: string }[] } | null
 }
 
 export interface CandidatesResponse {
@@ -78,6 +80,64 @@ export interface CancellationRecord {
   result: CancellationResult
 }
 
+export interface FieldDay {
+  sessionId: string
+  status: FieldStatus
+  /** 통역사 본인·운영자에게만 온다. 의뢰사는 항상 null */
+  verdict: AttendanceVerdict | null
+  /** 운영자에게만 온다 */
+  log: {
+    id: string
+    kind: FieldKind | 'VERDICT'
+    occurredAt: string
+    recordedAt: string
+    recordedRole: string
+    verdict: AttendanceVerdict | null
+    note: string | null
+  }[]
+}
+
+export interface Extension {
+  id: string
+  sessionId: string
+  state: ExtensionState
+  minutes: number
+  originalEndsAt: string
+  newEndsAt: string
+  workKrw: number
+  chargeKrw: number
+  basis: 'OVERTIME_RATE' | 'PRO_RATA'
+  reason: string | null
+  requestedRole: 'client' | 'interpreter'
+  requestedAt: string
+  paidAt: string | null
+  mine: boolean
+}
+
+export type IssueKind = 'TIME' | 'COST' | 'QUALITY' | 'ABSENCE' | 'OTHER'
+
+export interface BookingIssue {
+  id: string
+  kind: IssueKind
+  body: string
+  state: 'OPEN' | 'RESOLVED' | 'WITHDRAWN'
+  raisedRole: 'client' | 'interpreter'
+  resolution: string | null
+  createdAt: string
+  resolvedAt: string | null
+  mine: boolean
+}
+
+export interface BookingReview {
+  id: string
+  accuracy: number | null
+  domain: number
+  communication: number
+  comment: string | null
+  createdAt: string
+  hidden: boolean
+}
+
 export interface Booking {
   id: string
   requestId: string
@@ -102,6 +162,12 @@ export interface Booking {
   contactShares: ContactShare[]
   cancellations: CancellationRecord[]
   canRequestEarlyShare: boolean
+  field: FieldDay[]
+  extensions: Extension[]
+  issues: BookingIssue[]
+  completion: { block: CompletionBlock | null; autoAt: string | null; completedAt: string | null; completedBy: 'CLIENT' | 'AUTO' | 'ADMIN' | null }
+  review: BookingReview | null
+  reviewNeedsAccuracy: boolean
 }
 
 export interface Posting {
@@ -173,3 +239,40 @@ export const cancelBooking = (bookingId: string, dates: string[], cause?: Cancel
     method: 'POST',
     ...json({ dates, cause, note }),
   })
+
+// ── 현장 진행·연장·완료·평가
+const post = <T = Booking>(path: string, body: unknown = {}) => apiFetch<T>(path, { method: 'POST', ...json(body) })
+
+export const recordField = (id: string, input: { sessionId: string; kind: FieldKind; eta?: string; note?: string }) =>
+  post(`/omni/bookings/${id}/field-events`, input)
+export const quoteExtension = (id: string, sessionId: string, minutes: number) =>
+  apiFetch<Pick<Extension, 'minutes' | 'newEndsAt' | 'workKrw' | 'chargeKrw' | 'basis'>>(
+    `/omni/bookings/${id}/extension-quote?sessionId=${encodeURIComponent(sessionId)}&minutes=${minutes}`,
+  )
+export const requestExtension = (id: string, input: { sessionId: string; minutes: number; reason?: string }) =>
+  post(`/omni/bookings/${id}/extensions`, input)
+export const respondExtension = (extensionId: string, action: 'ACCEPT' | 'DECLINE' | 'WITHDRAW') =>
+  post(`/omni/extensions/${extensionId}/respond`, { action })
+export const payExtension = (extensionId: string) => post(`/omni/extensions/${extensionId}/payment`)
+export const raiseIssue = (id: string, input: { kind: IssueKind; body: string }) => post(`/omni/bookings/${id}/issues`, input)
+export const closeIssue = (issueId: string, resolution?: string) => post(`/omni/issues/${issueId}/close`, { resolution })
+export const completeBooking = (id: string) => post(`/omni/bookings/${id}/complete`)
+export const reviewBooking = (id: string, input: { accuracy: number | null; domain: number; communication: number; comment?: string }) =>
+  post(`/omni/bookings/${id}/review`, input)
+
+// ── 운영자
+export interface AdminCancellation extends CancellationRecord {
+  bookingId: string
+  note: string | null
+  createdAt: string
+}
+export const adminRecordField = (
+  id: string,
+  input: { sessionId: string; kind: FieldKind | 'VERDICT'; occurredAt?: string; verdict?: AttendanceVerdict; note: string },
+) => post(`/omni/admin/bookings/${id}/field-events`, input)
+export const adminSetReviewHidden = (reviewId: string, hidden: boolean, reason?: string) =>
+  post<{ id: string; hidden: boolean }>(`/omni/admin/reviews/${reviewId}/visibility`, { hidden, reason })
+export const adminReviewUnits = () => apiFetch<Record<string, number>>('/omni/admin/review-units')
+export const adminListCancellations = () => apiFetch<AdminCancellation[]>('/omni/admin/cancellations')
+export const adminResolveCancellation = (id: string, action: 'RELEASE' | 'MARK_REFUNDED' | 'MARK_FAILED', cause?: CancelCause) =>
+  post<AdminCancellation>(`/omni/admin/cancellations/${id}/resolve`, { action, cause })

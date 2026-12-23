@@ -82,7 +82,7 @@ export default function CancelPanel({ booking, onDone, onClose }: { booking: Boo
 
       {asInterpreter ? (
         <Notice tone="warning">
-          통역사 사정으로 취소하면 의뢰사에게 해당 근무일의 통역료·매칭 수수료를 전액 환불하고, 통역사 보상금은 없습니다. 옴니가 의뢰사에게 대체 후보를 제시할 수 있습니다.
+          통역사 사정으로 취소하면 의뢰사에게 해당 근무일의 통역료·매칭 수수료를 전액 환불하고, 통역사 보상금은 없습니다. 의뢰사는 같은 의뢰로 다른 통역사를 고를 수 있습니다.
         </Notice>
       ) : preview.error ? (
         <Notice tone="danger">{errorMessage(preview.error, '취소 금액을 계산하지 못했습니다.')}</Notice>

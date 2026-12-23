@@ -11,7 +11,7 @@ import { Notice, Spinner, btnPrimary, errorMessage, textareaCls } from '@/compon
 
 export default function ChatPanel({ offerId, counterpartLabel }: { offerId: string; counterpartLabel: string }) {
   const { data, error, mutate } = useSWR(['omni/messages', offerId], () => omniApi.listMessages(offerId), {
-    refreshInterval: 10000,
+    refreshInterval: 3000,
     shouldRetryOnError: false,
   })
   const [text, setText] = useState('')

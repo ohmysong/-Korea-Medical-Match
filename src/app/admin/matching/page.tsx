@@ -9,6 +9,7 @@ import * as requestsApi from '@/lib/api/requests'
 import * as applicantsApi from '@/lib/api/applicants'
 import * as offersApi from '@/lib/api/offers'
 import * as interpreterApi from '@/lib/api/interpreter'
+import * as omniApi from '@/lib/api/omni'
 import type { Applicant, InterpretRequest } from '@/lib/api/types'
 import FactorBars from '@/components/omni/FactorBars'
 import { AttachedFilesView } from '@/components/omni/AttachedFiles'
@@ -173,6 +174,8 @@ function RequestMatcher({ request, omni, applicants, onApplicantSaved }: {
     () => interpreterApi.listAvailabilityForAdmin(accountIds, range?.from, range?.to),
     { shouldRetryOnError: false },
   )
+  // 후기·출근 수행평가 — 서버 추천과 같은 점수를 쓰기 위해 함께 넣는다
+  const units = useSWR('admin/review-units', () => omniApi.adminReviewUnits(), { shouldRetryOnError: false })
   const [creating, setCreating] = useState('')
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null)
   const [open, setOpen] = useState<string | null>(null)
@@ -195,6 +198,7 @@ function RequestMatcher({ request, omni, applicants, onApplicantSaved }: {
           // 계정이 연결되지 않은 지원자는 오퍼를 받을 수 없어 추천에서 제외
           active: a.status === 'approved' && !a.blocked && !!a.linkedUserId,
           availability: slotStates(omni.sessions, mine),
+          reviewUnit: a.linkedUserId ? units.data?.[a.linkedUserId] ?? null : null,
         }),
       }
     })
@@ -203,7 +207,7 @@ function RequestMatcher({ request, omni, applicants, onApplicantSaved }: {
     } catch (e) {
       return { rows, ranked: [] as Ranked[], failure: errorMessage(e, '추천 계산 실패') }
     }
-  }, [applicants, omni, avail.data])
+  }, [applicants, omni, avail.data, units.data])
 
   const offeredIds = new Set((offers.data ?? []).map((o) => o.interpreterId))
   const rankedIds = new Set(ranked.map((r) => r.id))
